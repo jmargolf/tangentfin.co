@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>US Treasury Yield Curve Explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root{--bg:#0a0c0f;--bg2:#111418;--bg3:#181c22;--border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);--text:#e8eaed;--muted:#6b7280;--accent:#00d4aa;--accent2:#3b9eff;--invert:#ff4d6d;--invert-bg:rgba(255,77,109,0.08);--gold:#f5a623;--purple:#a78bfa;--mono:'IBM Plex Mono',monospace;--sans:'IBM Plex Sans',sans-serif}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);overflow:hidden}
+.app{display:grid;grid-template-rows:48px 1fr 40px;height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:var(--bg2);border-bottom:1px solid var(--border)}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{width:24px;height:24px;border:1.5px solid var(--accent);border-radius:3px;display:flex;align-items:center;justify-content:center}
+.logo-icon svg{width:12px;height:12px;stroke:var(--accent);fill:none;stroke-width:2}
+.logo-title{font-family:var(--mono);font-size:12px;font-weight:500;letter-spacing:.08em}
+.logo-sub{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+.hdr-right{display:flex;align-items:center;gap:10px}
+.badge{font-family:var(--mono);font-size:10px;color:var(--muted);padding:3px 10px;border:1px solid var(--border);border-radius:12px;background:var(--bg3);display:flex;align-items:center;gap:5px}
+.dot{width:5px;height:5px;border-radius:50%;flex-shrink:0}
+.dot.green{background:var(--accent);animation:pulse 2s infinite}
+.dot.amber{background:var(--gold)}
+.dot.red{background:var(--invert)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.sync-btn{height:26px;padding:0 10px;background:transparent;border:1px solid var(--border2);border-radius:4px;color:var(--muted);font-family:var(--mono);font-size:10px;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:5px}
+.sync-btn:hover{border-color:var(--accent);color:var(--accent)}
+.sync-btn svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2}
+.sync-btn.syncing svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.body{display:grid;grid-template-columns:240px 1fr;overflow:hidden;min-height:0}
+.sidebar{background:var(--bg2);border-right:1px solid var(--border);overflow-y:auto;padding:14px 14px 20px;display:flex;flex-direction:column;gap:14px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.sidebar::-webkit-scrollbar{width:3px}
+.sidebar::-webkit-scrollbar-thumb{background:var(--border2)}
+.s-title{font-family:var(--mono);font-size:9px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);padding-bottom:6px;border-bottom:1px solid var(--border);margin-bottom:2px}
+.s-section{display:flex;flex-direction:column;gap:8px}
+.date-big{font-family:var(--mono);font-size:20px;font-weight:500;color:var(--accent);letter-spacing:-.01em;line-height:1}
+.date-small{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:2px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:2px;background:var(--border2);outline:none;cursor:pointer;border-radius:1px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--accent);border:2px solid var(--bg);cursor:pointer;box-shadow:0 0 0 1px var(--accent)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--accent);border:2px solid var(--bg)}
+.ctrl-row{display:flex;gap:5px;align-items:center}
+.cbtn{width:30px;height:30px;border-radius:4px;border:1px solid var(--border2);background:var(--bg3);color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0}
+.cbtn:hover{border-color:var(--accent);color:var(--accent)}
+.cbtn.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.cbtn svg{width:11px;height:11px;fill:currentColor}
+.spd{flex:1;height:30px;background:var(--bg3);border:1px solid var(--border2);border-radius:4px;color:var(--text);font-family:var(--mono);font-size:11px;padding:0 6px;cursor:pointer;outline:none}
+.spd:focus{border-color:var(--accent)}
+option{background:var(--bg3)}
+.metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.metric{background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:8px 9px}
+.metric.inv-on{border-color:var(--invert);background:var(--invert-bg)}
+.metric.ffr-card{border-color:rgba(167,139,250,0.3);background:rgba(167,139,250,0.06)}
+.m-lbl{font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.m-val{font-family:var(--mono);font-size:15px;font-weight:500;color:var(--text);line-height:1}
+.metric.inv-on .m-val{color:var(--invert)}
+.metric.ffr-card .m-lbl{color:rgba(167,139,250,0.7)}
+.metric.ffr-card .m-val{color:var(--purple)}
+.m-sub{font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:2px}
+.inv-banner{display:none;align-items:center;gap:7px;padding:8px 10px;border-radius:4px;background:var(--invert-bg);border:1px solid var(--invert)}
+.inv-banner.show{display:flex}
+.inv-dot{width:7px;height:7px;border-radius:50%;background:var(--invert);flex-shrink:0;animation:pulse 1.5s infinite}
+.inv-text{font-family:var(--mono);font-size:10px;color:var(--invert);line-height:1.4}
+.cmp-row{display:flex;gap:5px;align-items:center}
+.cmp-lbl{font-family:var(--mono);font-size:10px;font-weight:500;min-width:16px;text-align:center}
+.cmp-in{flex:1;height:28px;background:var(--bg3);border:1px solid var(--border2);border-radius:4px;color:var(--text);font-family:var(--mono);font-size:10px;padding:0 6px;outline:none;min-width:0}
+.cmp-in:focus{border-color:var(--accent2)}
+.cmp-btn{width:100%;height:28px;background:transparent;border:1px solid var(--accent2);border-radius:4px;color:var(--accent2);font-family:var(--mono);font-size:10px;cursor:pointer;transition:all .15s}
+.cmp-btn:hover{background:rgba(59,158,255,.1)}
+.cmp-btn.on{background:var(--accent2);color:var(--bg)}
+.clr-btn{width:100%;height:26px;background:transparent;border:1px solid var(--border);border-radius:4px;color:var(--muted);font-family:var(--mono);font-size:10px;cursor:pointer;transition:all .15s}
+.clr-btn:hover{border-color:var(--muted);color:var(--text)}
+.tog-row{display:flex;align-items:center;justify-content:space-between}
+.tog-lbl{font-family:var(--mono);font-size:11px;color:var(--text)}
+.sw{position:relative;width:32px;height:17px;cursor:pointer;flex-shrink:0}
+.sw input{display:none}
+.sw-track{width:32px;height:17px;border-radius:9px;background:var(--border2);transition:background .2s}
+.sw input:checked+.sw-track{background:var(--gold)}
+.sw input:checked+.sw-track.purple-track{background:var(--purple)}
+.sw-thumb{position:absolute;top:2.5px;left:2.5px;width:12px;height:12px;border-radius:50%;background:white;transition:transform .2s;pointer-events:none}
+.sw input:checked~.sw-thumb{transform:translateX(15px)}
+.exp-btn{width:100%;height:28px;background:transparent;border:1px solid var(--border2);border-radius:4px;color:var(--muted);font-family:var(--mono);font-size:10px;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:5px}
+.exp-btn:hover{border-color:var(--text);color:var(--text)}
+.exp-btn svg{width:10px;height:10px;stroke:currentColor;fill:none;stroke-width:2}
+.main{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.chart-hd{padding:10px 20px 8px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;flex-shrink:0}
+.ch-title{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.08em}
+.ch-desc{font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap}
+.leg{display:flex;align-items:center;gap:4px;font-family:var(--mono);font-size:10px;color:var(--muted)}
+.leg-line{width:16px;height:2px;border-radius:1px;flex-shrink:0}
+.panels{flex:1;display:grid;grid-template-rows:3fr 2fr;min-height:0}
+.panel{padding:10px 20px;display:flex;flex-direction:column;min-height:0}
+.panel+.panel{border-top:1px solid var(--border)}
+.p-lbl{font-family:var(--mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:5px;flex-shrink:0}
+.cw{flex:1;position:relative;min-height:0}
+.cw canvas{position:absolute;inset:0}
+footer{padding:0 20px;background:var(--bg2);border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.f-txt{font-family:var(--mono);font-size:9px;color:var(--muted)}
+.range-btns{display:flex;gap:4px;align-items:center}
+.range-lbl{font-family:var(--mono);font-size:9px;color:var(--muted);margin-right:2px}
+.rbtn{padding:2px 8px;border-radius:3px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:var(--mono);font-size:10px;cursor:pointer;transition:all .15s}
+.rbtn:hover,.rbtn.on{border-color:var(--accent);color:var(--accent)}
+.sync-log{font-family:var(--mono);font-size:9px;color:var(--muted);line-height:1.6;max-height:60px;overflow-y:auto;background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:6px 8px;scrollbar-width:thin}
+.sync-log .ok{color:var(--accent)}
+.sync-log .err{color:var(--invert)}
+.sync-log .info{color:var(--muted)}
+/* FFR pill on curve chart */
+.ffr-pill{position:absolute;top:6px;right:6px;background:rgba(167,139,250,0.12);border:1px solid rgba(167,139,250,0.35);border-radius:4px;padding:4px 10px;font-family:var(--mono);font-size:11px;font-weight:500;color:var(--purple);pointer-events:none;z-index:10}
+.ffr-pill span{font-size:9px;color:rgba(167,139,250,0.6);display:block;letter-spacing:.1em;text-transform:uppercase;margin-bottom:1px}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="logo">
+    <div class="logo-icon"><svg viewBox="0 0 20 20"><polyline points="2,14 7,8 11,11 16,4 18,6"/></svg></div>
+    <div><div class="logo-title">YIELD CURVE EXPLORER</div><div class="logo-sub">US Treasury · FRED Live</div></div>
+  </div>
+  <div class="hdr-right">
+    <div class="badge" id="dataStatus"><div class="dot amber" id="statusDot"></div><span id="statusText">Embedded data</span></div>
+    <div class="badge" id="lastSync" style="display:none"><span id="lastSyncText">—</span></div>
+    <button class="sync-btn" id="btnSync">
+      <svg viewBox="0 0 14 14" id="syncIcon"><path d="M12 7A5 5 0 1 1 7 2M7 2l3 0M7 2l0 3"/></svg>
+      <span>Sync FRED</span>
+    </button>
+  </div>
+</header>
+
+<div class="body">
+<div class="sidebar">
+  <div class="s-section">
+    <div class="s-title">Current Date</div>
+    <div class="date-big" id="dBig">—</div>
+    <div class="date-small" id="dSmall">—</div>
+    <input type="range" id="slider" min="0" value="0" step="1">
+  </div>
+
+  <div class="s-section">
+    <div class="s-title">Playback</div>
+    <div class="ctrl-row">
+      <button class="cbtn" id="btnBack"><svg viewBox="0 0 12 12"><polygon points="9,2 3,6 9,10"/><rect x="1" y="2" width="2" height="8"/></svg></button>
+      <button class="cbtn" id="btnPlay"><svg id="playIcon" viewBox="0 0 12 12"><polygon points="2,1 10,6 2,11"/></svg></button>
+      <button class="cbtn" id="btnFwd"><svg viewBox="0 0 12 12"><polygon points="3,2 9,6 3,10"/><rect x="9" y="2" width="2" height="8"/></svg></button>
+      <select class="spd" id="speed">
+        <option value="600">0.5×</option>
+        <option value="300" selected>1×</option>
+        <option value="120">2×</option>
+        <option value="50">5×</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="s-section">
+    <div class="s-title">Live Metrics</div>
+    <div class="inv-banner" id="invBanner"><div class="inv-dot"></div><div class="inv-text">CURVE INVERTED<br>Short rates &gt; long rates</div></div>
+    <div class="metric-grid">
+      <div class="metric"><div class="m-lbl">2Y</div><div class="m-val" id="v2y">—</div></div>
+      <div class="metric"><div class="m-lbl">10Y</div><div class="m-val" id="v10y">—</div></div>
+      <div class="metric"><div class="m-lbl">30Y</div><div class="m-val" id="v30y">—</div></div>
+      <div class="metric" id="mSpread"><div class="m-lbl">2s10s</div><div class="m-val" id="vSpread">—</div><div class="m-sub">Spread</div></div>
+      <div class="metric ffr-card" style="grid-column:1/-1">
+        <div class="m-lbl">Fed Funds Rate</div>
+        <div class="m-val" id="vFFR">—</div>
+        <div class="m-sub" id="vFFRSub">Target rate</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="s-section">
+    <div class="s-title">Compare Two Dates</div>
+    <div class="cmp-row"><span class="cmp-lbl" style="color:var(--accent2)">A</span><input type="month" class="cmp-in" id="cmpA" min="1993-01" max="2026-03"></div>
+    <div class="cmp-row"><span class="cmp-lbl" style="color:var(--gold)">B</span><input type="month" class="cmp-in" id="cmpB" min="1993-01" max="2026-03"></div>
+    <button class="cmp-btn" id="btnCompare">Overlay Curves</button>
+    <button class="clr-btn" id="btnClear">Clear comparison</button>
+  </div>
+
+  <div class="s-section">
+    <div class="s-title">Overlays</div>
+    <div class="tog-row">
+      <span class="tog-lbl">S&amp;P 500</span>
+      <label class="sw"><input type="checkbox" id="togSP" checked><div class="sw-track"></div><div class="sw-thumb"></div></label>
+    </div>
+    <div class="tog-row" style="margin-top:4px">
+      <span class="tog-lbl">Fed Funds Rate</span>
+      <label class="sw"><input type="checkbox" id="togFFR" checked><div class="sw-track purple-track"></div><div class="sw-thumb"></div></label>
+    </div>
+    <div class="tog-row" style="margin-top:4px">
+      <span class="tog-lbl">Shade inversions</span>
+      <label class="sw"><input type="checkbox" id="togInv" checked><div class="sw-track"></div><div class="sw-thumb"></div></label>
+    </div>
+  </div>
+
+  <div class="s-section">
+    <div class="s-title">Live Sync Log</div>
+    <div class="sync-log" id="syncLog"><span class="info">Ready · click "Sync FRED" to fetch latest</span></div>
+  </div>
+
+  <div class="s-section">
+    <div class="s-title">Export</div>
+    <button class="exp-btn" id="btnPNG"><svg viewBox="0 0 14 14"><path d="M7 1v8M4 6l3 3 3-3M2 11h10v2H2z"/></svg>PNG snapshot</button>
+    <button class="exp-btn" id="btnCSV" style="margin-top:5px"><svg viewBox="0 0 14 14"><path d="M2 2h6l4 4v6H2zM8 2v4h4"/></svg>CSV data</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="chart-hd">
+    <div><div class="ch-title">US TREASURY PAR YIELD CURVE</div><div class="ch-desc" id="chDesc">Drag slider · Space = play · ← → = step</div></div>
+    <div class="legend">
+      <div class="leg"><div class="leg-line" style="background:var(--accent)"></div>Yield curve</div>
+      <div class="leg" id="legA" style="display:none"><div class="leg-line" style="background:var(--accent2)"></div><span id="legALbl">Date A</span></div>
+      <div class="leg" id="legB" style="display:none"><div class="leg-line" style="background:var(--gold)"></div><span id="legBLbl">Date B</span></div>
+      <div class="leg"><div class="leg-line" style="background:var(--invert);height:3px"></div>Inversion</div>
+      <div class="leg"><div class="leg-line" style="background:var(--gold)"></div>S&amp;P 500</div>
+      <div class="leg"><div class="leg-line" style="background:var(--purple)"></div>Fed Funds</div>
+    </div>
+  </div>
+
+  <div class="panels">
+    <div class="panel" style="position:relative">
+      <div class="p-lbl">Yield curve shape</div>
+      <div class="ffr-pill" id="ffrPill"><span>Fed Funds Rate</span><span id="ffrPillVal">—</span></div>
+      <div class="cw"><canvas id="curveChart"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="p-lbl">2s10s spread (bps) · S&amp;P 500 indexed · Fed Funds Rate — shaded = inversion</div>
+      <div class="cw"><canvas id="spreadChart"></canvas></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<footer>
+  <div class="f-txt" id="fTxt">1993–2026 · 399 months · Embedded baseline + FRED live sync</div>
+  <div class="range-btns">
+    <span class="range-lbl">VIEW:</span>
+    <button class="rbtn" data-y="5">5Y</button>
+    <button class="rbtn" data-y="10">10Y</button>
+    <button class="rbtn on" data-y="20">20Y</button>
+    <button class="rbtn" data-y="0">ALL</button>
+  </div>
+</footer>
+</div>
+<script>
+const YIELD_DATA = {"1993-01": [3.01, 3.04, 3.1, 3.25, 3.7, 4.01, 4.84, 5.2, 5.97, 6.47, 6.35], "1993-02": [3.07, 3.09, 3.19, 3.33, 3.84, 4.14, 4.96, 5.31, 6.04, 6.54, 6.4], "1993-03": [3.15, 3.18, 3.25, 3.47, 3.93, 4.27, 5.08, 5.41, 6.12, 6.59, 6.48], "1993-04": [3.21, 3.29, 3.4, 3.54, 4.09, 4.42, 5.22, 5.52, 6.2, 6.65, 6.55], "1993-05": [3.27, 3.29, 3.45, 3.66, 4.22, 4.54, 5.32, 5.64, 6.26, 6.71, 6.62], "1993-06": [3.33, 3.4, 3.52, 3.77, 4.36, 4.66, 5.4, 5.73, 6.32, 6.78, 6.63], "1993-07": [3.4, 3.47, 3.64, 3.87, 4.47, 4.79, 5.51, 5.84, 6.44, 6.85, 6.74], "1993-08": [3.47, 3.52, 3.75, 3.97, 4.59, 4.89, 5.64, 5.92, 6.49, 6.9, 6.75], "1993-09": [3.53, 3.63, 3.79, 4.05, 4.72, 5.06, 5.76, 6.06, 6.57, 6.94, 6.82], "1993-10": [3.6, 3.68, 3.92, 4.17, 4.84, 5.17, 5.87, 6.16, 6.67, 7.02, 6.93], "1993-11": [3.66, 3.75, 4.0, 4.29, 5.01, 5.33, 6.0, 6.26, 6.73, 7.11, 6.98], "1993-12": [3.71, 3.82, 4.05, 4.39, 5.09, 5.45, 6.1, 6.36, 6.8, 7.12, 7.01], "1994-01": [3.76, 3.92, 4.16, 4.46, 5.25, 5.56, 6.2, 6.48, 6.89, 7.21, 7.1], "1994-02": [3.84, 3.94, 4.25, 4.6, 5.38, 5.71, 6.33, 6.59, 6.97, 7.25, 7.18], "1994-03": [3.92, 4.05, 4.32, 4.7, 5.52, 5.83, 6.42, 6.68, 7.03, 7.29, 7.21], "1994-04": [3.96, 4.09, 4.4, 4.79, 5.6, 5.95, 6.56, 6.78, 7.09, 7.39, 7.28], "1994-05": [4.03, 4.16, 4.51, 4.9, 5.75, 6.05, 6.64, 6.9, 7.18, 7.46, 7.39], "1994-06": [4.1, 4.25, 4.6, 5.0, 5.88, 6.21, 6.77, 7.02, 7.26, 7.5, 7.41], "1994-07": [4.31, 4.48, 4.8, 5.13, 6.05, 6.36, 6.85, 7.07, 7.31, 7.56, 7.44], "1994-08": [4.55, 4.7, 4.97, 5.29, 6.23, 6.52, 6.95, 7.16, 7.44, 7.62, 7.55], "1994-09": [4.76, 4.9, 5.14, 5.4, 6.4, 6.67, 7.09, 7.25, 7.51, 7.68, 7.63], "1994-10": [4.96, 5.1, 5.37, 5.56, 6.6, 6.84, 7.16, 7.31, 7.57, 7.76, 7.7], "1994-11": [5.18, 5.33, 5.52, 5.72, 6.77, 6.98, 7.28, 7.38, 7.63, 7.82, 7.74], "1994-12": [5.39, 5.55, 5.7, 5.86, 6.94, 7.15, 7.35, 7.45, 7.68, 7.88, 7.82], "1995-01": [5.6, 5.76, 5.9, 6.0, 7.12, 7.3, 7.45, 7.53, 7.78, 7.93, 7.87], "1995-02": [5.58, 5.7, 5.85, 5.95, 6.96, 7.13, 7.29, 7.37, 7.59, 7.78, 7.71], "1995-03": [5.54, 5.66, 5.8, 5.87, 6.77, 6.94, 7.1, 7.2, 7.39, 7.6, 7.57], "1995-04": [5.47, 5.64, 5.79, 5.83, 6.64, 6.78, 6.95, 7.07, 7.26, 7.47, 7.42], "1995-05": [5.45, 5.6, 5.71, 5.74, 6.49, 6.58, 6.79, 6.92, 7.08, 7.31, 7.26], "1995-06": [5.43, 5.55, 5.67, 5.71, 6.3, 6.45, 6.6, 6.74, 6.88, 7.18, 7.12], "1995-07": [5.4, 5.5, 5.65, 5.63, 6.11, 6.28, 6.43, 6.58, 6.7, 7.07, 6.96], "1995-08": [5.36, 5.45, 5.59, 5.59, 5.99, 6.07, 6.25, 6.42, 6.53, 6.91, 6.84], "1995-09": [5.34, 5.43, 5.52, 5.53, 5.83, 5.92, 6.08, 6.27, 6.36, 6.74, 6.68], "1995-10": [5.31, 5.39, 5.51, 5.46, 5.62, 5.74, 5.93, 6.12, 6.18, 6.55, 6.53], "1995-11": [5.28, 5.32, 5.45, 5.41, 5.5, 5.6, 5.77, 5.95, 5.99, 6.42, 6.37], "1995-12": [5.25, 5.28, 5.36, 5.34, 5.31, 5.42, 5.61, 5.82, 5.83, 6.28, 6.22], "1996-01": [5.2, 5.26, 5.34, 5.29, 5.16, 5.24, 5.43, 5.64, 5.65, 6.14, 6.06], "1996-02": [5.2, 5.25, 5.33, 5.29, 5.24, 5.33, 5.49, 5.68, 5.73, 6.21, 6.11], "1996-03": [5.23, 5.24, 5.34, 5.32, 5.31, 5.37, 5.55, 5.75, 5.79, 6.26, 6.16], "1996-04": [5.18, 5.3, 5.32, 5.35, 5.37, 5.42, 5.64, 5.85, 5.86, 6.29, 6.24], "1996-05": [5.2, 5.22, 5.31, 5.39, 5.42, 5.5, 5.68, 5.85, 5.98, 6.38, 6.32], "1996-06": [5.22, 5.21, 5.29, 5.38, 5.49, 5.56, 5.76, 5.94, 6.03, 6.43, 6.38], "1996-07": [5.21, 5.22, 5.29, 5.38, 5.5, 5.66, 5.8, 6.0, 6.11, 6.5, 6.43], "1996-08": [5.22, 5.24, 5.3, 5.41, 5.61, 5.67, 5.87, 6.05, 6.16, 6.56, 6.5], "1996-09": [5.21, 5.22, 5.31, 5.42, 5.66, 5.75, 5.93, 6.12, 6.25, 6.59, 6.57], "1996-10": [5.21, 5.24, 5.3, 5.41, 5.72, 5.82, 6.04, 6.17, 6.34, 6.68, 6.62], "1996-11": [5.2, 5.25, 5.27, 5.45, 5.79, 5.87, 6.07, 6.22, 6.41, 6.74, 6.68], "1996-12": [5.22, 5.23, 5.27, 5.47, 5.86, 5.97, 6.13, 6.3, 6.49, 6.79, 6.78], "1997-01": [5.21, 5.23, 5.27, 5.47, 5.92, 6.02, 6.2, 6.34, 6.58, 6.85, 6.84], "1997-02": [5.21, 5.23, 5.26, 5.47, 5.9, 5.96, 6.15, 6.29, 6.5, 6.79, 6.78], "1997-03": [5.19, 5.22, 5.26, 5.45, 5.85, 5.93, 6.1, 6.24, 6.45, 6.73, 6.72], "1997-04": [5.18, 5.21, 5.24, 5.42, 5.79, 5.91, 6.06, 6.19, 6.41, 6.68, 6.62], "1997-05": [5.18, 5.18, 5.23, 5.42, 5.76, 5.86, 5.98, 6.13, 6.34, 6.59, 6.57], "1997-06": [5.16, 5.18, 5.23, 5.38, 5.74, 5.83, 5.93, 6.07, 6.25, 6.56, 6.49], "1997-07": [5.17, 5.16, 5.2, 5.38, 5.71, 5.76, 5.92, 6.04, 6.19, 6.44, 6.44], "1997-08": [5.13, 5.14, 5.2, 5.34, 5.68, 5.75, 5.88, 5.98, 6.13, 6.4, 6.37], "1997-09": [5.11, 5.15, 5.19, 5.32, 5.64, 5.7, 5.81, 5.87, 6.07, 6.34, 6.34], "1997-10": [5.13, 5.15, 5.16, 5.31, 5.64, 5.66, 5.77, 5.86, 6.0, 6.25, 6.24], "1997-11": [5.09, 5.13, 5.17, 5.31, 5.57, 5.6, 5.71, 5.8, 5.95, 6.21, 6.18], "1997-12": [5.12, 5.12, 5.16, 5.24, 5.53, 5.55, 5.66, 5.75, 5.89, 6.12, 6.1], "1998-01": [5.11, 5.12, 5.12, 5.25, 5.51, 5.57, 5.64, 5.72, 5.81, 6.09, 6.03], "1998-02": [5.08, 5.11, 5.14, 5.27, 5.48, 5.47, 5.57, 5.63, 5.76, 6.0, 5.97], "1998-03": [5.06, 5.11, 5.13, 5.22, 5.41, 5.44, 5.53, 5.57, 5.68, 5.97, 5.89], "1998-04": [5.08, 5.07, 5.1, 5.24, 5.41, 5.4, 5.5, 5.54, 5.64, 5.89, 5.85], "1998-05": [5.06, 5.08, 5.12, 5.23, 5.39, 5.4, 5.43, 5.5, 5.57, 5.83, 5.78], "1998-06": [5.04, 5.06, 5.1, 5.18, 5.34, 5.33, 5.38, 5.43, 5.5, 5.75, 5.7], "1998-07": [4.98, 4.99, 5.03, 5.1, 5.27, 5.25, 5.33, 5.39, 5.37, 5.69, 5.63], "1998-08": [4.87, 4.9, 4.96, 5.06, 5.17, 5.16, 5.25, 5.31, 5.25, 5.61, 5.51], "1998-09": [4.8, 4.8, 4.88, 4.98, 5.12, 5.11, 5.18, 5.26, 5.16, 5.53, 5.44], "1998-10": [4.71, 4.74, 4.79, 4.9, 5.03, 4.99, 5.09, 5.2, 5.04, 5.49, 5.35], "1998-11": [4.59, 4.68, 4.72, 4.82, 4.95, 4.94, 5.06, 5.15, 4.94, 5.4, 5.26], "1998-12": [4.53, 4.6, 4.7, 4.73, 4.87, 4.82, 4.93, 5.13, 4.82, 5.34, 5.17], "1999-01": [4.43, 4.5, 4.6, 4.68, 4.78, 4.77, 4.88, 5.04, 4.72, 5.27, 5.09], "1999-02": [4.51, 4.59, 4.7, 4.78, 4.91, 4.88, 4.99, 5.19, 4.91, 5.4, 5.22], "1999-03": [4.62, 4.7, 4.79, 4.84, 5.05, 5.07, 5.18, 5.29, 5.06, 5.54, 5.33], "1999-04": [4.75, 4.78, 4.9, 4.94, 5.18, 5.23, 5.33, 5.45, 5.26, 5.69, 5.51], "1999-05": [4.82, 4.9, 4.99, 5.04, 5.32, 5.37, 5.48, 5.57, 5.39, 5.81, 5.65], "1999-06": [4.93, 4.99, 5.1, 5.14, 5.48, 5.53, 5.61, 5.72, 5.57, 5.92, 5.78], "1999-07": [5.05, 5.09, 5.22, 5.22, 5.58, 5.66, 5.75, 5.82, 5.73, 6.07, 5.95], "1999-08": [5.12, 5.19, 5.3, 5.32, 5.69, 5.81, 5.89, 5.95, 5.91, 6.21, 6.1], "1999-09": [5.25, 5.27, 5.39, 5.41, 5.84, 5.98, 6.01, 6.12, 6.11, 6.34, 6.19], "1999-10": [5.36, 5.37, 5.47, 5.51, 5.96, 6.14, 6.2, 6.22, 6.27, 6.49, 6.37], "1999-11": [5.46, 5.48, 5.6, 5.59, 6.11, 6.28, 6.33, 6.37, 6.44, 6.65, 6.48], "1999-12": [5.54, 5.59, 5.71, 5.69, 6.25, 6.44, 6.48, 6.45, 6.63, 6.74, 6.64], "2000-01": [5.63, 5.68, 5.79, 5.77, 6.37, 6.57, 6.62, 6.63, 6.79, 6.9, 6.76], "2000-02": [5.71, 5.78, 5.94, 5.84, 6.4, 6.59, 6.6, 6.61, 6.65, 6.77, 6.58], "2000-03": [5.83, 5.86, 5.96, 5.94, 6.4, 6.58, 6.56, 6.53, 6.55, 6.65, 6.47], "2000-04": [5.9, 5.97, 6.04, 5.97, 6.43, 6.52, 6.54, 6.51, 6.41, 6.56, 6.29], "2000-05": [6.03, 6.06, 6.15, 6.04, 6.43, 6.52, 6.51, 6.46, 6.28, 6.42, 6.17], "2000-06": [6.14, 6.17, 6.25, 6.1, 6.43, 6.54, 6.48, 6.43, 6.15, 6.33, 6.01], "2000-07": [6.23, 6.26, 6.33, 6.19, 6.44, 6.52, 6.47, 6.39, 6.03, 6.19, 5.86], "2000-08": [6.11, 6.06, 6.12, 6.0, 6.14, 6.26, 6.23, 6.2, 5.84, 6.13, 5.83], "2000-09": [5.98, 5.88, 5.9, 5.83, 5.95, 6.0, 6.0, 5.94, 5.76, 6.0, 5.73], "2000-10": [5.87, 5.68, 5.64, 5.59, 5.7, 5.76, 5.76, 5.76, 5.56, 5.89, 5.67], "2000-11": [5.72, 5.49, 5.43, 5.37, 5.45, 5.5, 5.54, 5.53, 5.44, 5.81, 5.6], "2000-12": [5.59, 5.3, 5.19, 5.2, 5.15, 5.24, 5.28, 5.32, 5.27, 5.73, 5.59], "2001-01": [5.48, 5.1, 4.98, 5.0, 4.93, 5.0, 5.05, 5.1, 5.16, 5.61, 5.49], "2001-02": [5.08, 4.74, 4.64, 4.66, 4.66, 4.8, 4.91, 5.03, 5.11, 5.57, 5.44], "2001-03": [4.67, 4.38, 4.34, 4.33, 4.42, 4.57, 4.76, 4.93, 4.99, 5.52, 5.39], "2001-04": [4.24, 4.02, 3.96, 3.99, 4.17, 4.33, 4.65, 4.81, 4.93, 5.46, 5.34], "2001-05": [3.84, 3.67, 3.63, 3.66, 3.9, 4.12, 4.52, 4.77, 4.85, 5.4, 5.27], "2001-06": [3.42, 3.28, 3.31, 3.35, 3.65, 3.93, 4.37, 4.67, 4.78, 5.35, 5.24], "2001-07": [3.0, 2.96, 2.98, 3.01, 3.36, 3.68, 4.23, 4.57, 4.68, 5.29, 5.18], "2001-08": [2.61, 2.61, 2.61, 2.67, 3.11, 3.45, 4.11, 4.47, 4.62, 5.25, 5.13], "2001-09": [2.2, 2.24, 2.3, 2.33, 2.85, 3.25, 3.97, 4.38, 4.55, 5.2, 5.08], "2001-10": [2.14, 2.2, 2.23, 2.29, 2.86, 3.26, 4.02, 4.43, 4.59, 5.23, 5.14], "2001-11": [2.08, 2.13, 2.18, 2.27, 2.85, 3.29, 4.06, 4.46, 4.63, 5.28, 5.14], "2001-12": [2.04, 2.07, 2.11, 2.26, 2.86, 3.29, 4.05, 4.5, 4.68, 5.34, 5.16], "2002-01": [1.99, 2.03, 2.1, 2.23, 2.87, 3.32, 4.09, 4.58, 4.69, 5.38, 5.22], "2002-02": [1.91, 1.96, 2.01, 2.21, 2.82, 3.32, 4.12, 4.61, 4.72, 5.4, 5.3], "2002-03": [1.87, 1.88, 1.99, 2.18, 2.85, 3.35, 4.18, 4.68, 4.8, 5.48, 5.28], "2002-04": [1.85, 1.87, 1.92, 2.16, 2.81, 3.38, 4.19, 4.72, 4.86, 5.5, 5.31], "2002-05": [1.8, 1.78, 1.85, 2.15, 2.82, 3.39, 4.22, 4.75, 4.89, 5.56, 5.35], "2002-06": [1.72, 1.75, 1.8, 2.1, 2.8, 3.4, 4.25, 4.8, 4.93, 5.6, 5.38], "2002-07": [1.63, 1.67, 1.71, 2.0, 2.69, 3.23, 4.11, 4.67, 4.79, 5.49, 5.3], "2002-08": [1.58, 1.61, 1.66, 1.92, 2.52, 3.07, 3.97, 4.56, 4.65, 5.41, 5.23], "2002-09": [1.51, 1.56, 1.59, 1.86, 2.39, 2.89, 3.81, 4.39, 4.54, 5.34, 5.14], "2002-10": [1.45, 1.5, 1.52, 1.74, 2.24, 2.73, 3.69, 4.24, 4.4, 5.23, 5.08], "2002-11": [1.38, 1.43, 1.46, 1.62, 2.11, 2.56, 3.51, 4.14, 4.25, 5.15, 4.99], "2002-12": [1.32, 1.37, 1.4, 1.56, 2.02, 2.42, 3.37, 3.97, 4.12, 5.06, 4.93], "2003-01": [1.27, 1.31, 1.33, 1.52, 1.85, 2.25, 3.22, 3.86, 4.02, 5.0, 4.85], "2003-02": [1.22, 1.23, 1.26, 1.42, 1.74, 2.07, 3.08, 3.73, 3.84, 4.89, 4.74], "2003-03": [1.15, 1.17, 1.2, 1.32, 1.57, 1.91, 2.95, 3.6, 3.75, 4.82, 4.67], "2003-04": [1.09, 1.08, 1.11, 1.23, 1.4, 1.74, 2.79, 3.44, 3.59, 4.71, 4.59], "2003-05": [1.02, 1.02, 1.06, 1.17, 1.31, 1.59, 2.64, 3.3, 3.46, 4.62, 4.49], "2003-06": [0.96, 0.97, 1.0, 1.07, 1.15, 1.43, 2.5, 3.18, 3.33, 4.55, 4.43], "2003-07": [1.02, 1.05, 1.07, 1.16, 1.28, 1.57, 2.62, 3.26, 3.46, 4.61, 4.51], "2003-08": [1.06, 1.08, 1.17, 1.25, 1.41, 1.71, 2.73, 3.35, 3.55, 4.68, 4.56], "2003-09": [1.11, 1.16, 1.23, 1.35, 1.55, 1.88, 2.85, 3.46, 3.71, 4.7, 4.63], "2003-10": [1.19, 1.2, 1.29, 1.47, 1.68, 1.98, 2.94, 3.54, 3.79, 4.79, 4.7], "2003-11": [1.22, 1.26, 1.4, 1.54, 1.82, 2.14, 3.08, 3.62, 3.94, 4.85, 4.76], "2003-12": [1.26, 1.31, 1.46, 1.65, 1.96, 2.27, 3.13, 3.72, 4.01, 4.91, 4.81], "2004-01": [1.32, 1.38, 1.56, 1.71, 2.08, 2.41, 3.3, 3.78, 4.15, 4.97, 4.9], "2004-02": [1.39, 1.48, 1.61, 1.81, 2.23, 2.56, 3.4, 3.92, 4.25, 5.02, 4.96], "2004-03": [1.42, 1.5, 1.69, 1.94, 2.35, 2.73, 3.51, 3.97, 4.37, 5.11, 5.04], "2004-04": [1.48, 1.56, 1.79, 2.04, 2.48, 2.86, 3.6, 4.07, 4.48, 5.17, 5.11], "2004-05": [1.51, 1.61, 1.85, 2.11, 2.61, 3.01, 3.72, 4.16, 4.61, 5.21, 5.19], "2004-06": [1.58, 1.68, 1.93, 2.22, 2.73, 3.14, 3.83, 4.25, 4.73, 5.28, 5.24], "2004-07": [1.67, 1.81, 2.05, 2.33, 2.85, 3.19, 3.86, 4.21, 4.66, 5.21, 5.15], "2004-08": [1.82, 1.88, 2.19, 2.44, 2.93, 3.25, 3.86, 4.22, 4.61, 5.16, 5.11], "2004-09": [1.93, 2.07, 2.28, 2.56, 3.01, 3.33, 3.85, 4.19, 4.53, 5.06, 5.02], "2004-10": [2.05, 2.17, 2.41, 2.64, 3.09, 3.37, 3.86, 4.15, 4.49, 4.96, 4.96], "2004-11": [2.14, 2.28, 2.53, 2.79, 3.18, 3.44, 3.86, 4.15, 4.42, 4.89, 4.88], "2004-12": [2.25, 2.42, 2.67, 2.89, 3.25, 3.52, 3.89, 4.11, 4.37, 4.86, 4.8], "2005-01": [2.36, 2.5, 2.77, 3.01, 3.33, 3.56, 3.89, 4.1, 4.28, 4.77, 4.71], "2005-02": [2.48, 2.62, 2.9, 3.11, 3.46, 3.62, 3.91, 4.12, 4.21, 4.68, 4.66], "2005-03": [2.62, 2.75, 3.03, 3.22, 3.52, 3.7, 3.92, 4.04, 4.18, 4.6, 4.6], "2005-04": [2.73, 2.84, 3.11, 3.35, 3.61, 3.78, 3.93, 4.03, 4.1, 4.53, 4.49], "2005-05": [2.86, 2.98, 3.26, 3.42, 3.66, 3.79, 3.92, 4.03, 4.07, 4.46, 4.44], "2005-06": [2.96, 3.11, 3.38, 3.56, 3.79, 3.88, 3.93, 3.98, 4.0, 4.39, 4.37], "2005-07": [3.17, 3.3, 3.54, 3.74, 3.94, 3.98, 4.06, 4.08, 4.05, 4.43, 4.38], "2005-08": [3.36, 3.44, 3.7, 3.87, 4.06, 4.14, 4.16, 4.19, 4.11, 4.48, 4.38], "2005-09": [3.55, 3.67, 3.89, 4.01, 4.21, 4.22, 4.23, 4.24, 4.19, 4.5, 4.42], "2005-10": [3.77, 3.84, 4.01, 4.17, 4.31, 4.34, 4.31, 4.35, 4.25, 4.53, 4.44], "2005-11": [3.92, 4.0, 4.19, 4.34, 4.45, 4.45, 4.46, 4.44, 4.27, 4.58, 4.46], "2005-12": [4.11, 4.2, 4.36, 4.5, 4.56, 4.58, 4.53, 4.56, 4.33, 4.62, 4.45], "2006-01": [4.33, 4.4, 4.52, 4.65, 4.71, 4.69, 4.63, 4.63, 4.42, 4.68, 4.47], "2006-02": [4.47, 4.55, 4.63, 4.74, 4.77, 4.78, 4.72, 4.69, 4.54, 4.78, 4.58], "2006-03": [4.58, 4.66, 4.78, 4.86, 4.83, 4.81, 4.78, 4.77, 4.65, 4.86, 4.68], "2006-04": [4.73, 4.79, 4.87, 4.96, 4.9, 4.9, 4.83, 4.85, 4.74, 4.94, 4.78], "2006-05": [4.89, 4.92, 5.01, 5.06, 4.96, 4.97, 4.89, 4.93, 4.87, 5.02, 4.9], "2006-06": [5.01, 5.07, 5.11, 5.17, 5.04, 5.02, 5.01, 4.99, 5.0, 5.09, 5.0], "2006-07": [5.17, 5.19, 5.24, 5.25, 5.1, 5.11, 5.05, 5.06, 5.07, 5.18, 5.11], "2006-08": [5.19, 5.19, 5.23, 5.22, 5.08, 5.1, 5.0, 5.04, 5.03, 5.14, 5.07], "2006-09": [5.2, 5.22, 5.27, 5.2, 5.05, 5.03, 5.02, 4.97, 4.96, 5.1, 5.01], "2006-10": [5.22, 5.21, 5.23, 5.19, 5.04, 4.99, 5.0, 4.98, 4.9, 5.07, 4.95], "2006-11": [5.24, 5.2, 5.25, 5.22, 5.0, 4.98, 4.96, 4.96, 4.86, 5.02, 4.91], "2006-12": [5.25, 5.24, 5.25, 5.2, 4.98, 4.98, 4.94, 4.9, 4.83, 5.01, 4.87], "2007-01": [5.25, 5.25, 5.25, 5.16, 4.97, 4.94, 4.89, 4.89, 4.76, 4.96, 4.82], "2007-02": [5.21, 5.23, 5.22, 5.13, 4.98, 4.95, 4.93, 4.9, 4.8, 4.98, 4.83], "2007-03": [5.19, 5.2, 5.18, 5.12, 4.98, 4.97, 4.95, 4.93, 4.86, 4.99, 4.87], "2007-04": [5.1, 5.15, 5.15, 5.08, 4.95, 4.97, 4.95, 4.92, 4.87, 5.04, 4.94], "2007-05": [5.12, 5.07, 5.12, 5.03, 4.92, 4.98, 4.96, 4.99, 4.93, 5.03, 4.94], "2007-06": [5.09, 5.05, 5.07, 5.01, 4.96, 5.0, 4.98, 4.99, 4.97, 5.05, 4.96], "2007-07": [5.03, 5.02, 5.05, 4.97, 4.97, 5.02, 5.0, 5.01, 5.02, 5.08, 5.01], "2007-08": [4.74, 4.68, 4.73, 4.6, 4.52, 4.6, 4.64, 4.7, 4.81, 5.0, 4.91], "2007-09": [4.43, 4.42, 4.4, 4.25, 4.05, 4.14, 4.28, 4.4, 4.61, 4.84, 4.79], "2007-10": [4.12, 4.06, 4.09, 3.84, 3.62, 3.74, 3.92, 4.11, 4.38, 4.67, 4.68], "2007-11": [3.83, 3.78, 3.77, 3.48, 3.13, 3.29, 3.53, 3.81, 4.2, 4.56, 4.58], "2007-12": [3.51, 3.44, 3.43, 3.07, 2.73, 2.88, 3.22, 3.53, 3.94, 4.42, 4.45], "2008-01": [3.23, 3.15, 3.1, 2.71, 2.24, 2.44, 2.85, 3.19, 3.74, 4.31, 4.34], "2008-02": [2.93, 2.88, 2.94, 2.58, 2.15, 2.41, 2.87, 3.23, 3.74, 4.34, 4.33], "2008-03": [2.61, 2.64, 2.76, 2.44, 2.06, 2.37, 2.89, 3.27, 3.79, 4.4, 4.36], "2008-04": [2.34, 2.36, 2.59, 2.31, 1.99, 2.29, 2.94, 3.37, 3.8, 4.38, 4.31], "2008-05": [2.03, 2.12, 2.4, 2.2, 1.94, 2.25, 2.95, 3.37, 3.85, 4.45, 4.3], "2008-06": [1.71, 1.84, 2.23, 2.07, 1.88, 2.2, 2.98, 3.42, 3.85, 4.47, 4.31], "2008-07": [1.42, 1.58, 2.06, 1.94, 1.79, 2.16, 3.01, 3.5, 3.89, 4.5, 4.33], "2008-08": [1.11, 1.32, 1.88, 1.82, 1.73, 2.09, 3.02, 3.52, 3.89, 4.55, 4.3], "2008-09": [0.82, 1.09, 1.7, 1.65, 1.61, 2.09, 3.05, 3.59, 3.93, 4.62, 4.29], "2008-10": [0.5, 0.8, 1.52, 1.55, 1.57, 2.03, 3.08, 3.62, 3.94, 4.62, 4.29], "2008-11": [0.4, 0.57, 1.12, 1.16, 1.29, 1.76, 2.73, 3.27, 3.45, 4.31, 3.95], "2008-12": [0.21, 0.33, 0.71, 0.83, 1.03, 1.51, 2.33, 2.92, 3.01, 3.99, 3.58], "2009-01": [0.07, 0.1, 0.3, 0.44, 0.74, 1.25, 1.97, 2.55, 2.52, 3.67, 3.23], "2009-02": [0.08, 0.07, 0.3, 0.45, 0.76, 1.26, 2.01, 2.61, 2.65, 3.75, 3.38], "2009-03": [0.08, 0.09, 0.28, 0.43, 0.79, 1.28, 2.09, 2.72, 2.76, 3.83, 3.52], "2009-04": [0.09, 0.09, 0.22, 0.45, 0.82, 1.31, 2.18, 2.76, 2.88, 3.9, 3.59], "2009-05": [0.06, 0.07, 0.25, 0.46, 0.83, 1.35, 2.22, 2.87, 3.0, 3.98, 3.76], "2009-06": [0.04, 0.08, 0.24, 0.45, 0.85, 1.37, 2.28, 2.95, 3.13, 4.08, 3.86], "2009-07": [0.06, 0.1, 0.26, 0.48, 0.86, 1.39, 2.38, 3.03, 3.21, 4.17, 4.0], "2009-08": [0.08, 0.1, 0.25, 0.48, 0.88, 1.41, 2.43, 3.09, 3.35, 4.22, 4.12], "2009-09": [0.05, 0.07, 0.24, 0.48, 0.9, 1.45, 2.49, 3.17, 3.48, 4.29, 4.28], "2009-10": [0.05, 0.07, 0.21, 0.47, 0.92, 1.46, 2.57, 3.25, 3.62, 4.43, 4.38], "2009-11": [0.04, 0.06, 0.22, 0.47, 0.94, 1.47, 2.61, 3.32, 3.72, 4.5, 4.5], "2009-12": [0.05, 0.07, 0.19, 0.47, 0.96, 1.5, 2.69, 3.39, 3.84, 4.58, 4.63], "2010-01": [0.06, 0.07, 0.18, 0.45, 0.9, 1.43, 2.52, 3.2, 3.74, 4.48, 4.53], "2010-02": [0.07, 0.05, 0.17, 0.44, 0.83, 1.32, 2.4, 3.06, 3.64, 4.36, 4.45], "2010-03": [0.07, 0.07, 0.15, 0.4, 0.8, 1.25, 2.25, 2.87, 3.5, 4.25, 4.38], "2010-04": [0.08, 0.06, 0.18, 0.4, 0.75, 1.12, 2.07, 2.69, 3.45, 4.14, 4.31], "2010-05": [0.04, 0.05, 0.17, 0.37, 0.68, 1.02, 1.93, 2.52, 3.3, 4.07, 4.21], "2010-06": [0.04, 0.08, 0.18, 0.34, 0.62, 0.94, 1.77, 2.35, 3.2, 3.95, 4.13], "2010-07": [0.02, 0.09, 0.17, 0.32, 0.6, 0.92, 1.72, 2.33, 3.17, 3.93, 4.16], "2010-08": [0.05, 0.08, 0.16, 0.33, 0.6, 0.9, 1.74, 2.33, 3.18, 3.9, 4.15], "2010-09": [0.05, 0.08, 0.16, 0.29, 0.56, 0.88, 1.7, 2.33, 3.15, 3.91, 4.13], "2010-10": [0.02, 0.05, 0.13, 0.28, 0.55, 0.81, 1.68, 2.28, 3.14, 3.89, 4.14], "2010-11": [0.02, 0.1, 0.15, 0.25, 0.49, 0.82, 1.67, 2.28, 3.13, 3.87, 4.17], "2010-12": [0.01, 0.04, 0.13, 0.25, 0.49, 0.78, 1.62, 2.25, 3.09, 3.86, 4.18], "2011-01": [0.01, 0.06, 0.14, 0.25, 0.47, 0.78, 1.64, 2.25, 3.06, 3.83, 4.2], "2011-02": [0.03, 0.07, 0.12, 0.22, 0.45, 0.74, 1.59, 2.23, 3.06, 3.82, 4.21], "2011-03": [0.02, 0.06, 0.11, 0.21, 0.44, 0.69, 1.57, 2.23, 3.04, 3.8, 4.19], "2011-04": [0.0, 0.05, 0.1, 0.16, 0.42, 0.68, 1.54, 2.21, 3.03, 3.83, 4.19], "2011-05": [0.0, 0.08, 0.08, 0.19, 0.38, 0.65, 1.53, 2.2, 3.0, 3.79, 4.24], "2011-06": [0.0, 0.05, 0.08, 0.17, 0.38, 0.62, 1.5, 2.17, 2.98, 3.76, 4.23], "2011-07": [0.02, 0.07, 0.11, 0.16, 0.38, 0.61, 1.44, 2.05, 2.89, 3.66, 4.12], "2011-08": [-0.01, 0.05, 0.06, 0.18, 0.33, 0.58, 1.37, 2.0, 2.78, 3.56, 4.02], "2011-09": [0.03, 0.04, 0.1, 0.17, 0.35, 0.54, 1.3, 1.9, 2.63, 3.39, 3.86], "2011-10": [0.05, 0.07, 0.09, 0.21, 0.36, 0.57, 1.25, 1.78, 2.51, 3.31, 3.73], "2011-11": [0.05, 0.05, 0.11, 0.21, 0.36, 0.55, 1.17, 1.72, 2.44, 3.22, 3.59], "2011-12": [0.05, 0.07, 0.11, 0.21, 0.34, 0.52, 1.11, 1.63, 2.33, 3.08, 3.46], "2012-01": [0.02, 0.06, 0.13, 0.2, 0.33, 0.51, 1.06, 1.54, 2.22, 2.97, 3.36], "2012-02": [0.05, 0.06, 0.11, 0.18, 0.34, 0.48, 0.97, 1.42, 2.11, 2.85, 3.24], "2012-03": [0.04, 0.09, 0.12, 0.19, 0.3, 0.47, 0.91, 1.36, 2.03, 2.76, 3.11], "2012-04": [0.07, 0.09, 0.16, 0.19, 0.33, 0.46, 0.84, 1.27, 1.89, 2.65, 3.02], "2012-05": [0.07, 0.09, 0.12, 0.17, 0.33, 0.47, 0.77, 1.18, 1.78, 2.51, 2.83], "2012-06": [0.08, 0.09, 0.14, 0.19, 0.3, 0.44, 0.72, 1.08, 1.67, 2.41, 2.75], "2012-07": [0.08, 0.1, 0.15, 0.21, 0.31, 0.47, 0.78, 1.17, 1.74, 2.49, 2.81], "2012-08": [0.09, 0.07, 0.13, 0.19, 0.28, 0.51, 0.9, 1.25, 1.79, 2.55, 2.89], "2012-09": [0.07, 0.08, 0.14, 0.18, 0.33, 0.54, 0.96, 1.32, 1.91, 2.62, 2.94], "2012-10": [0.05, 0.07, 0.14, 0.21, 0.34, 0.55, 0.99, 1.4, 1.96, 2.69, 3.05], "2012-11": [0.09, 0.06, 0.08, 0.16, 0.34, 0.62, 1.07, 1.48, 2.02, 2.79, 3.1], "2012-12": [0.09, 0.08, 0.12, 0.17, 0.32, 0.59, 1.15, 1.55, 2.09, 2.82, 3.15], "2013-01": [0.07, 0.06, 0.11, 0.19, 0.32, 0.62, 1.21, 1.68, 2.16, 2.94, 3.21], "2013-02": [0.07, 0.07, 0.09, 0.16, 0.34, 0.66, 1.3, 1.75, 2.27, 3.0, 3.29], "2013-03": [0.07, 0.07, 0.14, 0.18, 0.38, 0.68, 1.35, 1.81, 2.32, 3.06, 3.34], "2013-04": [0.03, 0.06, 0.09, 0.17, 0.33, 0.71, 1.43, 1.94, 2.39, 3.11, 3.41], "2013-05": [0.04, 0.07, 0.09, 0.16, 0.34, 0.72, 1.5, 1.98, 2.48, 3.21, 3.46], "2013-06": [0.05, 0.05, 0.09, 0.17, 0.36, 0.75, 1.58, 2.06, 2.54, 3.27, 3.55], "2013-07": [0.05, 0.07, 0.06, 0.18, 0.36, 0.76, 1.61, 2.11, 2.55, 3.27, 3.51], "2013-08": [0.04, 0.07, 0.07, 0.17, 0.41, 0.76, 1.64, 2.09, 2.53, 3.27, 3.55], "2013-09": [0.05, 0.07, 0.08, 0.17, 0.42, 0.81, 1.61, 2.13, 2.56, 3.27, 3.52], "2013-10": [0.06, 0.02, 0.11, 0.15, 0.4, 0.79, 1.68, 2.15, 2.55, 3.29, 3.52], "2013-11": [0.04, 0.05, 0.08, 0.15, 0.39, 0.8, 1.68, 2.18, 2.56, 3.27, 3.51], "2013-12": [0.07, 0.04, 0.1, 0.15, 0.44, 0.85, 1.71, 2.19, 2.57, 3.26, 3.46], "2014-01": [0.05, 0.04, 0.06, 0.13, 0.42, 0.8, 1.74, 2.24, 2.59, 3.32, 3.48], "2014-02": [0.05, 0.05, 0.05, 0.11, 0.45, 0.85, 1.75, 2.24, 2.58, 3.3, 3.46], "2014-03": [0.01, 0.03, 0.09, 0.11, 0.46, 0.86, 1.75, 2.28, 2.57, 3.28, 3.46], "2014-04": [0.06, 0.05, 0.07, 0.16, 0.46, 0.88, 1.79, 2.32, 2.58, 3.29, 3.43], "2014-05": [0.07, 0.05, 0.07, 0.14, 0.47, 0.9, 1.78, 2.33, 2.59, 3.31, 3.43], "2014-06": [0.04, 0.05, 0.07, 0.13, 0.47, 0.9, 1.82, 2.35, 2.6, 3.3, 3.42], "2014-07": [0.03, 0.03, 0.08, 0.16, 0.5, 0.92, 1.8, 2.3, 2.57, 3.28, 3.41], "2014-08": [0.04, 0.02, 0.09, 0.19, 0.53, 0.94, 1.82, 2.29, 2.55, 3.18, 3.37], "2014-09": [0.02, 0.06, 0.09, 0.18, 0.55, 0.95, 1.78, 2.27, 2.56, 3.19, 3.33], "2014-10": [0.02, 0.05, 0.11, 0.21, 0.53, 0.98, 1.77, 2.26, 2.5, 3.09, 3.3], "2014-11": [0.01, 0.06, 0.08, 0.22, 0.57, 0.97, 1.75, 2.24, 2.5, 3.08, 3.28], "2014-12": [0.01, 0.04, 0.1, 0.26, 0.59, 1.0, 1.8, 2.2, 2.47, 3.07, 3.27], "2015-01": [0.02, 0.03, 0.1, 0.27, 0.6, 1.0, 1.76, 2.18, 2.46, 3.0, 3.24], "2015-02": [-0.0, -0.0, 0.1, 0.28, 0.63, 1.02, 1.74, 2.15, 2.43, 2.97, 3.24], "2015-03": [0.0, 0.0, 0.1, 0.31, 0.67, 1.03, 1.73, 2.12, 2.4, 2.93, 3.2], "2015-04": [0.02, -0.0, 0.08, 0.31, 0.69, 1.06, 1.75, 2.13, 2.39, 2.87, 3.14], "2015-05": [-0.0, 0.01, 0.11, 0.34, 0.69, 1.07, 1.71, 2.09, 2.38, 2.85, 3.12], "2015-06": [0.01, 0.01, 0.12, 0.37, 0.72, 1.09, 1.72, 2.07, 2.35, 2.8, 3.1], "2015-07": [0.03, 0.03, 0.15, 0.41, 0.7, 1.11, 1.68, 2.01, 2.28, 2.75, 3.05], "2015-08": [0.07, 0.08, 0.14, 0.41, 0.73, 1.04, 1.64, 1.96, 2.22, 2.68, 2.95], "2015-09": [0.09, 0.09, 0.21, 0.41, 0.71, 1.02, 1.6, 1.92, 2.14, 2.62, 2.92], "2015-10": [0.1, 0.12, 0.22, 0.43, 0.74, 1.02, 1.55, 1.88, 2.1, 2.53, 2.81], "2015-11": [0.11, 0.12, 0.26, 0.47, 0.73, 1.0, 1.49, 1.8, 2.03, 2.47, 2.76], "2015-12": [0.12, 0.15, 0.26, 0.48, 0.69, 0.99, 1.46, 1.76, 1.97, 2.42, 2.69], "2016-01": [0.2, 0.19, 0.28, 0.46, 0.73, 0.96, 1.39, 1.69, 1.9, 2.39, 2.65], "2016-02": [0.18, 0.19, 0.33, 0.52, 0.71, 0.99, 1.36, 1.66, 1.83, 2.29, 2.56], "2016-03": [0.23, 0.21, 0.34, 0.48, 0.74, 0.91, 1.29, 1.62, 1.75, 2.26, 2.49], "2016-04": [0.28, 0.23, 0.34, 0.53, 0.71, 0.93, 1.25, 1.56, 1.68, 2.17, 2.4], "2016-05": [0.25, 0.28, 0.39, 0.56, 0.73, 0.88, 1.22, 1.5, 1.63, 2.08, 2.35], "2016-06": [0.29, 0.3, 0.41, 0.6, 0.72, 0.84, 1.16, 1.46, 1.55, 2.03, 2.3], "2016-07": [0.32, 0.33, 0.43, 0.59, 0.73, 0.86, 1.12, 1.4, 1.5, 1.97, 2.23], "2016-08": [0.36, 0.4, 0.48, 0.65, 0.77, 0.91, 1.21, 1.48, 1.55, 2.03, 2.25], "2016-09": [0.42, 0.45, 0.55, 0.69, 0.82, 0.98, 1.27, 1.54, 1.62, 2.08, 2.33], "2016-10": [0.5, 0.53, 0.65, 0.76, 0.94, 1.07, 1.33, 1.57, 1.69, 2.1, 2.37], "2016-11": [0.56, 0.59, 0.69, 0.83, 0.95, 1.12, 1.41, 1.67, 1.76, 2.21, 2.44], "2016-12": [0.63, 0.65, 0.74, 0.88, 1.0, 1.19, 1.49, 1.72, 1.77, 2.25, 2.49], "2017-01": [0.66, 0.69, 0.79, 0.95, 1.08, 1.24, 1.54, 1.8, 1.89, 2.27, 2.56], "2017-02": [0.71, 0.76, 0.89, 1.0, 1.13, 1.31, 1.61, 1.83, 1.95, 2.34, 2.63], "2017-03": [0.79, 0.81, 0.92, 1.09, 1.2, 1.36, 1.7, 1.9, 1.99, 2.43, 2.65], "2017-04": [0.88, 0.89, 1.01, 1.12, 1.22, 1.44, 1.73, 1.98, 2.06, 2.47, 2.69], "2017-05": [0.89, 0.96, 1.08, 1.19, 1.32, 1.52, 1.81, 2.03, 2.13, 2.53, 2.74], "2017-06": [0.95, 1.01, 1.14, 1.24, 1.36, 1.58, 1.89, 2.11, 2.19, 2.58, 2.8], "2017-07": [1.01, 1.1, 1.22, 1.32, 1.45, 1.67, 1.95, 2.17, 2.22, 2.61, 2.81], "2017-08": [1.06, 1.14, 1.32, 1.44, 1.54, 1.75, 2.02, 2.25, 2.3, 2.62, 2.83], "2017-09": [1.13, 1.2, 1.35, 1.51, 1.66, 1.85, 2.12, 2.3, 2.35, 2.66, 2.86], "2017-10": [1.16, 1.25, 1.44, 1.61, 1.76, 1.96, 2.22, 2.38, 2.4, 2.68, 2.87], "2017-11": [1.24, 1.33, 1.53, 1.69, 1.82, 2.04, 2.3, 2.46, 2.46, 2.72, 2.88], "2017-12": [1.26, 1.38, 1.57, 1.81, 1.95, 2.12, 2.38, 2.52, 2.51, 2.73, 2.86], "2018-01": [1.34, 1.45, 1.66, 1.89, 2.06, 2.23, 2.45, 2.58, 2.58, 2.75, 2.9], "2018-02": [1.43, 1.54, 1.73, 1.96, 2.13, 2.28, 2.46, 2.6, 2.61, 2.77, 2.91], "2018-03": [1.52, 1.62, 1.82, 2.01, 2.17, 2.32, 2.5, 2.67, 2.6, 2.76, 2.94], "2018-04": [1.61, 1.69, 1.89, 2.1, 2.24, 2.37, 2.53, 2.61, 2.66, 2.77, 2.91], "2018-05": [1.7, 1.79, 1.99, 2.15, 2.28, 2.41, 2.58, 2.67, 2.67, 2.79, 2.96], "2018-06": [1.79, 1.88, 2.07, 2.24, 2.34, 2.47, 2.58, 2.71, 2.68, 2.85, 2.98], "2018-07": [1.86, 1.97, 2.16, 2.25, 2.37, 2.47, 2.64, 2.71, 2.73, 2.87, 2.94], "2018-08": [1.97, 2.09, 2.24, 2.36, 2.46, 2.52, 2.62, 2.74, 2.71, 2.86, 2.99], "2018-09": [2.05, 2.14, 2.28, 2.4, 2.5, 2.53, 2.68, 2.73, 2.77, 2.87, 2.96], "2018-10": [2.14, 2.18, 2.38, 2.47, 2.55, 2.6, 2.69, 2.78, 2.77, 2.92, 3.01], "2018-11": [2.23, 2.32, 2.46, 2.55, 2.61, 2.63, 2.76, 2.8, 2.8, 2.93, 2.99], "2018-12": [2.33, 2.38, 2.54, 2.6, 2.67, 2.7, 2.75, 2.82, 2.83, 2.94, 3.01], "2019-01": [2.37, 2.39, 2.52, 2.58, 2.54, 2.55, 2.61, 2.64, 2.69, 2.87, 2.94], "2019-02": [2.42, 2.43, 2.48, 2.51, 2.42, 2.38, 2.42, 2.47, 2.54, 2.8, 2.89], "2019-03": [2.43, 2.44, 2.45, 2.43, 2.27, 2.24, 2.23, 2.27, 2.41, 2.72, 2.82], "2019-04": [2.38, 2.34, 2.35, 2.34, 2.15, 2.11, 2.06, 2.13, 2.2, 2.55, 2.65], "2019-05": [2.3, 2.28, 2.25, 2.18, 1.97, 1.98, 1.91, 2.0, 2.04, 2.37, 2.48], "2019-06": [2.21, 2.18, 2.19, 2.1, 1.86, 1.82, 1.8, 1.87, 1.87, 2.25, 2.31], "2019-07": [2.18, 2.12, 2.12, 1.97, 1.71, 1.66, 1.63, 1.7, 1.71, 2.07, 2.16], "2019-08": [2.08, 2.04, 2.0, 1.87, 1.59, 1.53, 1.49, 1.57, 1.5, 1.91, 2.0], "2019-09": [2.0, 1.96, 1.89, 1.82, 1.59, 1.51, 1.49, 1.55, 1.48, 1.91, 2.01], "2019-10": [1.92, 1.89, 1.85, 1.77, 1.54, 1.46, 1.45, 1.58, 1.51, 1.9, 2.0], "2019-11": [1.83, 1.78, 1.81, 1.69, 1.52, 1.49, 1.45, 1.56, 1.47, 1.87, 2.0], "2019-12": [1.76, 1.72, 1.71, 1.67, 1.5, 1.44, 1.41, 1.56, 1.49, 1.89, 1.99], "2020-01": [1.69, 1.62, 1.61, 1.6, 1.47, 1.46, 1.46, 1.54, 1.52, 1.85, 2.0], "2020-02": [1.58, 1.55, 1.54, 1.54, 1.44, 1.43, 1.43, 1.54, 1.47, 1.86, 1.99], "2020-03": [0.85, 0.83, 0.87, 0.88, 0.83, 0.84, 0.92, 1.03, 1.06, 1.51, 1.63], "2020-04": [0.11, 0.14, 0.19, 0.21, 0.22, 0.28, 0.38, 0.55, 0.64, 1.14, 1.27], "2020-05": [0.08, 0.13, 0.18, 0.19, 0.21, 0.29, 0.4, 0.55, 0.65, 1.19, 1.33], "2020-06": [0.09, 0.11, 0.14, 0.2, 0.2, 0.25, 0.37, 0.56, 0.71, 1.21, 1.39], "2020-07": [0.09, 0.11, 0.15, 0.2, 0.2, 0.23, 0.37, 0.55, 0.75, 1.28, 1.44], "2020-08": [0.07, 0.1, 0.14, 0.17, 0.17, 0.22, 0.37, 0.59, 0.8, 1.33, 1.47], "2020-09": [0.1, 0.09, 0.12, 0.16, 0.16, 0.25, 0.36, 0.56, 0.83, 1.33, 1.49], "2020-10": [0.1, 0.11, 0.12, 0.11, 0.16, 0.22, 0.37, 0.63, 0.85, 1.39, 1.57], "2020-11": [0.1, 0.12, 0.1, 0.11, 0.13, 0.2, 0.38, 0.63, 0.9, 1.43, 1.61], "2020-12": [0.09, 0.09, 0.09, 0.1, 0.13, 0.18, 0.36, 0.63, 0.93, 1.45, 1.65], "2021-01": [0.05, 0.08, 0.09, 0.08, 0.13, 0.22, 0.43, 0.75, 1.02, 1.56, 1.73], "2021-02": [0.07, 0.1, 0.09, 0.09, 0.18, 0.27, 0.56, 0.81, 1.12, 1.63, 1.81], "2021-03": [0.05, 0.08, 0.11, 0.08, 0.19, 0.32, 0.63, 0.94, 1.2, 1.76, 1.91], "2021-04": [0.04, 0.07, 0.06, 0.08, 0.21, 0.35, 0.71, 1.03, 1.28, 1.83, 1.97], "2021-05": [0.08, 0.02, 0.05, 0.06, 0.24, 0.4, 0.82, 1.15, 1.37, 1.95, 2.07], "2021-06": [0.04, 0.05, 0.06, 0.08, 0.25, 0.43, 0.88, 1.23, 1.47, 2.05, 2.16], "2021-07": [0.03, 0.06, 0.1, 0.13, 0.36, 0.56, 0.96, 1.27, 1.48, 2.03, 2.14], "2021-08": [0.07, 0.06, 0.08, 0.18, 0.42, 0.61, 1.01, 1.3, 1.5, 2.02, 2.1], "2021-09": [0.07, 0.06, 0.11, 0.22, 0.49, 0.72, 1.06, 1.36, 1.47, 2.0, 2.03], "2021-10": [0.05, 0.02, 0.14, 0.3, 0.56, 0.84, 1.11, 1.37, 1.51, 1.95, 1.98], "2021-11": [0.05, 0.05, 0.11, 0.35, 0.65, 0.92, 1.2, 1.42, 1.52, 1.93, 1.92], "2021-12": [0.06, 0.06, 0.16, 0.39, 0.73, 1.03, 1.26, 1.45, 1.52, 1.93, 1.9], "2022-01": [0.15, 0.24, 0.38, 0.72, 1.13, 1.39, 1.62, 1.8, 1.8, 2.17, 2.04], "2022-02": [0.21, 0.34, 0.64, 1.05, 1.49, 1.74, 2.05, 2.18, 2.05, 2.38, 2.27], "2022-03": [0.28, 0.5, 0.84, 1.39, 1.87, 2.13, 2.42, 2.52, 2.32, 2.62, 2.44], "2022-04": [0.86, 1.11, 1.39, 1.86, 2.15, 2.38, 2.51, 2.63, 2.5, 2.78, 2.57], "2022-05": [1.42, 1.72, 2.01, 2.28, 2.46, 2.58, 2.64, 2.75, 2.59, 2.97, 2.74], "2022-06": [2.02, 2.3, 2.55, 2.75, 2.75, 2.81, 2.8, 2.85, 2.76, 3.15, 2.86], "2022-07": [2.57, 2.91, 3.14, 3.19, 3.07, 3.06, 2.93, 2.95, 2.89, 3.28, 3.01], "2022-08": [2.78, 3.26, 3.53, 3.64, 3.55, 3.56, 3.37, 3.35, 3.25, 3.61, 3.31], "2022-09": [3.0, 3.6, 3.9, 4.08, 4.07, 4.04, 3.85, 3.75, 3.59, 3.92, 3.65], "2022-10": [3.24, 3.93, 4.36, 4.5, 4.56, 4.52, 4.27, 4.16, 3.96, 4.22, 3.94], "2022-11": [3.67, 4.16, 4.48, 4.57, 4.51, 4.37, 4.1, 4.01, 3.79, 4.1, 3.84], "2022-12": [4.12, 4.42, 4.65, 4.69, 4.48, 4.22, 3.91, 3.81, 3.64, 3.93, 3.71], "2023-01": [4.57, 4.66, 4.78, 4.73, 4.43, 4.09, 3.72, 3.65, 3.52, 3.79, 3.61], "2023-02": [4.71, 4.79, 4.9, 4.84, 4.47, 4.16, 3.83, 3.72, 3.58, 3.88, 3.67], "2023-03": [4.84, 4.94, 4.98, 4.95, 4.57, 4.26, 3.89, 3.81, 3.66, 3.95, 3.7], "2023-04": [5.0, 5.06, 5.16, 5.08, 4.65, 4.33, 3.97, 3.84, 3.77, 4.02, 3.82], "2023-05": [5.12, 5.19, 5.29, 5.22, 4.71, 4.42, 4.05, 3.96, 3.83, 4.11, 3.9], "2023-06": [5.29, 5.32, 5.4, 5.31, 4.82, 4.5, 4.09, 4.05, 3.89, 4.18, 3.96], "2023-07": [5.4, 5.45, 5.51, 5.43, 4.87, 4.59, 4.18, 4.1, 3.97, 4.27, 4.02], "2023-08": [5.46, 5.51, 5.54, 5.47, 4.93, 4.66, 4.35, 4.31, 4.3, 4.59, 4.37], "2023-09": [5.53, 5.53, 5.56, 5.44, 4.98, 4.73, 4.54, 4.49, 4.6, 4.93, 4.7], "2023-10": [5.58, 5.59, 5.58, 5.47, 5.03, 4.82, 4.68, 4.7, 4.93, 5.21, 5.04], "2023-11": [5.57, 5.56, 5.51, 5.35, 4.83, 4.63, 4.48, 4.49, 4.7, 4.99, 4.8], "2023-12": [5.53, 5.47, 5.49, 5.23, 4.63, 4.43, 4.28, 4.3, 4.42, 4.79, 4.57], "2024-01": [5.52, 5.47, 5.44, 5.1, 4.42, 4.21, 4.08, 4.12, 4.15, 4.5, 4.38], "2024-02": [5.5, 5.45, 5.44, 5.12, 4.51, 4.3, 4.14, 4.17, 4.18, 4.52, 4.41], "2024-03": [5.45, 5.42, 5.4, 5.14, 4.52, 4.32, 4.17, 4.16, 4.24, 4.56, 4.45], "2024-04": [5.43, 5.44, 5.41, 5.15, 4.6, 4.35, 4.22, 4.21, 4.29, 4.54, 4.45], "2024-05": [5.41, 5.43, 5.4, 5.21, 4.69, 4.45, 4.23, 4.23, 4.28, 4.61, 4.46], "2024-06": [5.4, 5.4, 5.38, 5.2, 4.74, 4.5, 4.3, 4.27, 4.33, 4.61, 4.48], "2024-07": [5.28, 5.26, 5.16, 4.95, 4.38, 4.17, 4.06, 4.05, 4.16, 4.45, 4.35], "2024-08": [5.18, 5.14, 4.96, 4.71, 4.01, 3.86, 3.8, 3.88, 3.97, 4.3, 4.2], "2024-09": [5.1, 5.02, 4.77, 4.45, 3.66, 3.53, 3.57, 3.65, 3.78, 4.13, 4.08], "2024-10": [4.93, 4.83, 4.62, 4.39, 3.87, 3.78, 3.88, 3.95, 4.04, 4.35, 4.29], "2024-11": [4.79, 4.65, 4.51, 4.35, 4.06, 4.04, 4.14, 4.23, 4.31, 4.58, 4.5], "2024-12": [4.65, 4.43, 4.36, 4.29, 4.24, 4.28, 4.41, 4.49, 4.57, 4.8, 4.72], "2025-01": [4.53, 4.39, 4.35, 4.28, 4.12, 4.18, 4.29, 4.41, 4.47, 4.75, 4.72], "2025-02": [4.43, 4.36, 4.35, 4.24, 4.05, 4.09, 4.23, 4.29, 4.37, 4.67, 4.69], "2025-03": [4.31, 4.33, 4.31, 4.18, 3.97, 4.0, 4.09, 4.22, 4.28, 4.62, 4.65], "2025-04": [4.31, 4.32, 4.29, 4.2, 3.96, 3.97, 4.05, 4.22, 4.3, 4.67, 4.67], "2025-05": [4.27, 4.27, 4.26, 4.17, 3.91, 3.97, 4.02, 4.19, 4.32, 4.66, 4.71], "2025-06": [4.25, 4.28, 4.27, 4.15, 3.88, 3.92, 4.02, 4.18, 4.35, 4.68, 4.71], "2025-07": [4.18, 4.21, 4.16, 4.05, 3.82, 3.86, 3.98, 4.13, 4.34, 4.67, 4.7], "2025-08": [4.12, 4.13, 4.1, 3.97, 3.75, 3.82, 3.95, 4.12, 4.3, 4.65, 4.66], "2025-09": [4.05, 4.08, 4.02, 3.88, 3.68, 3.74, 3.9, 4.08, 4.28, 4.62, 4.65], "2025-10": [3.97, 4.02, 3.98, 3.81, 3.64, 3.7, 3.88, 4.05, 4.27, 4.6, 4.63], "2025-11": [3.91, 3.97, 3.92, 3.78, 3.59, 3.65, 3.87, 4.01, 4.25, 4.57, 4.62], "2025-12": [3.85, 3.9, 3.88, 3.75, 3.55, 3.62, 3.82, 4.0, 4.22, 4.58, 4.61], "2026-01": [3.8, 3.85, 3.83, 3.75, 3.54, 3.61, 3.83, 4.01, 4.2, 4.59, 4.59], "2026-02": [3.73, 3.8, 3.84, 3.7, 3.51, 3.58, 3.79, 3.99, 4.2, 4.57, 4.62], "2026-03": [3.7, 3.75, 3.78, 3.68, 3.48, 3.56, 3.78, 3.98, 4.18, 4.55, 4.58]};
+const SP500_DATA = {"1993-01": 435, "1993-02": 447.0, "1993-03": 450.0, "1993-04": 450.0, "1993-05": 457.0, "1993-06": 450.0, "1993-07": 456.0, "1993-08": 465.0, "1993-09": 455.0, "1993-10": 476.0, "1993-11": 467.0, "1993-12": 473.0, "1994-01": 480, "1994-02": 482.0, "1994-03": 487.0, "1994-04": 463.0, "1994-05": 467.0, "1994-06": 466.0, "1994-07": 473.0, "1994-08": 470.0, "1994-09": 469.0, "1994-10": 477.0, "1994-11": 468.0, "1994-12": 459.0, "1995-01": 465, "1995-02": 474.0, "1995-03": 513.0, "1995-04": 515.0, "1995-05": 527.0, "1995-06": 537.0, "1995-07": 536.0, "1995-08": 539.0, "1995-09": 572.0, "1995-10": 565.0, "1995-11": 605.0, "1995-12": 617.0, "1996-01": 620, "1996-02": 635.0, "1996-03": 643.0, "1996-04": 657.0, "1996-05": 669.0, "1996-06": 676.0, "1996-07": 721.0, "1996-08": 721.0, "1996-09": 728.0, "1996-10": 757.0, "1996-11": 765.0, "1996-12": 774.0, "1997-01": 790, "1997-02": 802.0, "1997-03": 803.0, "1997-04": 837.0, "1997-05": 849.0, "1997-06": 881.0, "1997-07": 882.0, "1997-08": 899.0, "1997-09": 907.0, "1997-10": 923.0, "1997-11": 939.0, "1997-12": 962.0, "1998-01": 970, "1998-02": 1016.0, "1998-03": 1012.0, "1998-04": 1049.0, "1998-05": 1078.0, "1998-06": 1095.0, "1998-07": 1137.0, "1998-08": 1158.0, "1998-09": 1182.0, "1998-10": 1203.0, "1998-11": 1224.0, "1998-12": 1249.0, "1999-01": 1280, "1999-02": 1302.0, "1999-03": 1313.0, "1999-04": 1318.0, "1999-05": 1341.0, "1999-06": 1356.0, "1999-07": 1357.0, "1999-08": 1392.0, "1999-09": 1376.0, "1999-10": 1389.0, "1999-11": 1431.0, "1999-12": 1449.0, "2000-01": 1455, "2000-02": 1468.0, "2000-03": 1481.0, "2000-04": 1507, "2000-05": 1480.0, "2000-06": 1446.0, "2000-07": 1430.0, "2000-08": 1417.0, "2000-09": 1388.0, "2000-10": 1363, "2000-11": 1344.0, "2000-12": 1311.0, "2001-01": 1300, "2001-02": 1263.0, "2001-03": 1226.0, "2001-04": 1186.0, "2001-05": 1176.0, "2001-06": 1130.0, "2001-07": 1103.0, "2001-08": 1070.0, "2001-09": 1040, "2001-10": 1023.0, "2001-11": 981.0, "2001-12": 957.0, "2002-01": 945.0, "2002-02": 914.0, "2002-03": 894.0, "2002-04": 872.0, "2002-05": 856.0, "2002-06": 846.0, "2002-07": 797, "2002-08": 820.0, "2002-09": 831.0, "2002-10": 855, "2002-11": 850.0, "2002-12": 853.0, "2003-01": 815.0, "2003-02": 823.0, "2003-03": 800, "2003-04": 830.0, "2003-05": 887.0, "2003-06": 917.0, "2003-07": 955.0, "2003-08": 974.0, "2003-09": 1017.0, "2003-10": 1050, "2003-11": 1086.0, "2003-12": 1087.0, "2004-01": 1111, "2004-02": 1111.0, "2004-03": 1128.0, "2004-04": 1117.0, "2004-05": 1137.0, "2004-06": 1135.0, "2004-07": 1140.0, "2004-08": 1163.0, "2004-09": 1156.0, "2004-10": 1127.0, "2004-11": 1185.0, "2004-12": 1183.0, "2005-01": 1181, "2005-02": 1208.0, "2005-03": 1214.0, "2005-04": 1193.0, "2005-05": 1220.0, "2005-06": 1212.0, "2005-07": 1235.0, "2005-08": 1263.0, "2005-09": 1241.0, "2005-10": 1263.0, "2005-11": 1266.0, "2005-12": 1269.0, "2006-01": 1280, "2006-02": 1288.0, "2006-03": 1311.0, "2006-04": 1311.0, "2006-05": 1332.0, "2006-06": 1344.0, "2006-07": 1358.0, "2006-08": 1374.0, "2006-09": 1396.0, "2006-10": 1405.0, "2006-11": 1413.0, "2006-12": 1434.0, "2007-01": 1438, "2007-02": 1436.0, "2007-03": 1478.0, "2007-04": 1487.0, "2007-05": 1493.0, "2007-06": 1507.0, "2007-07": 1504.0, "2007-08": 1522.0, "2007-09": 1541.0, "2007-10": 1549, "2007-11": 1497.0, "2007-12": 1431.0, "2008-01": 1379, "2008-02": 1311.0, "2008-03": 1281.0, "2008-04": 1227.0, "2008-05": 1187.0, "2008-06": 1124.0, "2008-07": 1077.0, "2008-08": 1032.0, "2008-09": 989.0, "2008-10": 940, "2008-11": 872.0, "2008-12": 845.0, "2009-01": 794.0, "2009-02": 730.0, "2009-03": 683, "2009-04": 741.0, "2009-05": 765.0, "2009-06": 832.0, "2009-07": 889.0, "2009-08": 953.0, "2009-09": 979.0, "2009-10": 1036, "2009-11": 1069.0, "2009-12": 1091.0, "2010-01": 1115, "2010-02": 1131.0, "2010-03": 1153.0, "2010-04": 1153.0, "2010-05": 1165.0, "2010-06": 1181.0, "2010-07": 1209.0, "2010-08": 1196.0, "2010-09": 1230.0, "2010-10": 1231.0, "2010-11": 1262.0, "2010-12": 1257.0, "2011-01": 1286, "2011-02": 1263.0, "2011-03": 1215.0, "2011-04": 1218.0, "2011-05": 1192.0, "2011-06": 1173.0, "2011-07": 1126.0, "2011-08": 1120, "2011-09": 1156.0, "2011-10": 1185.0, "2011-11": 1195.0, "2011-12": 1238.0, "2012-01": 1258, "2012-02": 1272.0, "2012-03": 1306.0, "2012-04": 1313.0, "2012-05": 1336.0, "2012-06": 1331.0, "2012-07": 1371.0, "2012-08": 1391.0, "2012-09": 1399.0, "2012-10": 1433.0, "2012-11": 1440.0, "2012-12": 1477.0, "2013-01": 1480, "2013-02": 1529.0, "2013-03": 1547.0, "2013-04": 1558.0, "2013-05": 1596.0, "2013-06": 1632.0, "2013-07": 1658.0, "2013-08": 1698.0, "2013-09": 1708.0, "2013-10": 1742.0, "2013-11": 1779.0, "2013-12": 1816.0, "2014-01": 1831, "2014-02": 1860.0, "2014-03": 1849.0, "2014-04": 1871.0, "2014-05": 1917.0, "2014-06": 1913.0, "2014-07": 1928.0, "2014-08": 1967.0, "2014-09": 1960.0, "2014-10": 1976.0, "2014-11": 1982.0, "2014-12": 2009.0, "2015-01": 2028, "2015-02": 2030.0, "2015-03": 2013.0, "2015-04": 2002.0, "2015-05": 2017.0, "2015-06": 2004.0, "2015-07": 1959.0, "2015-08": 1981.0, "2015-09": 1972.0, "2015-10": 1969.0, "2015-11": 1955.0, "2015-12": 1937.0, "2016-01": 1940, "2016-02": 1966.0, "2016-03": 2007.0, "2016-04": 2006.0, "2016-05": 2044.0, "2016-06": 2076.0, "2016-07": 2082.0, "2016-08": 2117.0, "2016-09": 2152.0, "2016-10": 2177.0, "2016-11": 2200, "2016-12": 2242.0, "2017-01": 2275, "2017-02": 2333.0, "2017-03": 2357.0, "2017-04": 2403.0, "2017-05": 2465.0, "2017-06": 2510.0, "2017-07": 2557.0, "2017-08": 2593.0, "2017-09": 2628.0, "2017-10": 2662.0, "2017-11": 2713.0, "2017-12": 2774.0, "2018-01": 2810, "2018-02": 2782.0, "2018-03": 2755.0, "2018-04": 2735.0, "2018-05": 2683.0, "2018-06": 2649.0, "2018-07": 2651.0, "2018-08": 2614.0, "2018-09": 2595.0, "2018-10": 2559.0, "2018-11": 2541.0, "2018-12": 2507, "2019-01": 2607, "2019-02": 2651.0, "2019-03": 2713.0, "2019-04": 2779.0, "2019-05": 2845.0, "2019-06": 2885.0, "2019-07": 2951.0, "2019-08": 3011.0, "2019-09": 3045.0, "2019-10": 3102.0, "2019-11": 3178.0, "2019-12": 3231, "2020-01": 3309.0, "2020-02": 3386, "2020-03": 2585, "2020-04": 2717.0, "2020-05": 2847.0, "2020-06": 2964.0, "2020-07": 3121.0, "2020-08": 3247.0, "2020-09": 3373.0, "2020-10": 3501.0, "2020-11": 3612.0, "2020-12": 3756, "2021-01": 3832.0, "2021-02": 3954.0, "2021-03": 4036.0, "2021-04": 4107.0, "2021-05": 4195.0, "2021-06": 4298, "2021-07": 4379.0, "2021-08": 4450.0, "2021-09": 4538.0, "2021-10": 4612.0, "2021-11": 4672.0, "2021-12": 4766, "2022-01": 4515, "2022-02": 4364.0, "2022-03": 4209.0, "2022-04": 4082.0, "2022-05": 3926.0, "2022-06": 3785, "2022-07": 3722.0, "2022-08": 3678.0, "2022-09": 3638.0, "2022-10": 3583, "2022-11": 3714.0, "2022-12": 3840, "2023-01": 4070, "2023-02": 4151.0, "2023-03": 4235.0, "2023-04": 4326.0, "2023-05": 4412.0, "2023-06": 4499.0, "2023-07": 4589, "2023-08": 4457.0, "2023-09": 4316.0, "2023-10": 4194, "2023-11": 4494.0, "2023-12": 4769, "2024-01": 4845, "2024-02": 4984.0, "2024-03": 5087.0, "2024-04": 5233.0, "2024-05": 5342.0, "2024-06": 5460, "2024-07": 5572.0, "2024-08": 5668.0, "2024-09": 5762, "2024-10": 5805.0, "2024-11": 5839.0, "2024-12": 5882, "2025-01": 5867, "2025-02": 5725.0, "2025-03": 5580, "2025-04": 5200, "2025-05": 5350, "2025-06": 5460, "2025-07": 5620, "2025-08": 5690, "2025-09": 5540, "2025-10": 5780, "2025-11": 5910, "2025-12": 5980, "2026-01": 6050, "2026-02": 5940, "2026-03": 6020};
+const FFR_DATA = {"1993-01": 3.0, "1993-02": 3.0, "1993-03": 3.0, "1993-04": 3.0, "1993-05": 3.0, "1993-06": 3.0, "1993-07": 3.0, "1993-08": 3.0, "1993-09": 3.0, "1993-10": 3.0, "1993-11": 3.0, "1993-12": 3.0, "1994-01": 3.0, "1994-02": 3.0, "1994-03": 3.0, "1994-04": 3.0, "1994-05": 3.0, "1994-06": 4.25, "1994-07": 4.25, "1994-08": 4.25, "1994-09": 4.25, "1994-10": 4.25, "1994-11": 4.25, "1994-12": 5.5, "1995-01": 5.5, "1995-02": 5.5, "1995-03": 5.5, "1995-04": 5.5, "1995-05": 5.5, "1995-06": 6.0, "1995-07": 6.0, "1995-08": 6.0, "1995-09": 6.0, "1995-10": 6.0, "1995-11": 6.0, "1995-12": 5.5, "1996-01": 5.5, "1996-02": 5.5, "1996-03": 5.5, "1996-04": 5.5, "1996-05": 5.5, "1996-06": 5.25, "1996-07": 5.25, "1996-08": 5.25, "1996-09": 5.25, "1996-10": 5.25, "1996-11": 5.25, "1996-12": 5.25, "1997-01": 5.25, "1997-02": 5.25, "1997-03": 5.25, "1997-04": 5.25, "1997-05": 5.25, "1997-06": 5.5, "1997-07": 5.5, "1997-08": 5.5, "1997-09": 5.5, "1997-10": 5.5, "1997-11": 5.5, "1997-12": 5.5, "1998-01": 5.5, "1998-02": 5.5, "1998-03": 5.5, "1998-04": 5.5, "1998-05": 5.5, "1998-06": 5.5, "1998-07": 5.5, "1998-08": 5.5, "1998-09": 5.5, "1998-10": 5.0, "1998-11": 5.0, "1998-12": 4.75, "1999-01": 4.75, "1999-02": 4.75, "1999-03": 4.75, "1999-04": 4.75, "1999-05": 4.75, "1999-06": 5.0, "1999-07": 5.0, "1999-08": 5.0, "1999-09": 5.0, "1999-10": 5.0, "1999-11": 5.0, "1999-12": 5.5, "2000-01": 5.5, "2000-02": 5.5, "2000-03": 5.5, "2000-04": 5.5, "2000-05": 5.5, "2000-06": 6.5, "2000-07": 6.5, "2000-08": 6.5, "2000-09": 6.5, "2000-10": 6.5, "2000-11": 6.5, "2000-12": 6.5, "2001-01": 6.5, "2001-02": 6.5, "2001-03": 5.5, "2001-04": 5.5, "2001-05": 5.5, "2001-06": 3.75, "2001-07": 3.75, "2001-08": 3.75, "2001-09": 3.0, "2001-10": 3.0, "2001-11": 3.0, "2001-12": 1.75, "2002-01": 1.75, "2002-02": 1.75, "2002-03": 1.75, "2002-04": 1.75, "2002-05": 1.75, "2002-06": 1.75, "2002-07": 1.75, "2002-08": 1.75, "2002-09": 1.75, "2002-10": 1.75, "2002-11": 1.75, "2002-12": 1.25, "2003-01": 1.25, "2003-02": 1.25, "2003-03": 1.25, "2003-04": 1.25, "2003-05": 1.25, "2003-06": 1.0, "2003-07": 1.0, "2003-08": 1.0, "2003-09": 1.0, "2003-10": 1.0, "2003-11": 1.0, "2003-12": 1.0, "2004-01": 1.0, "2004-02": 1.0, "2004-03": 1.0, "2004-04": 1.0, "2004-05": 1.0, "2004-06": 1.25, "2004-07": 1.25, "2004-08": 1.25, "2004-09": 1.25, "2004-10": 1.25, "2004-11": 1.25, "2004-12": 2.25, "2005-01": 2.25, "2005-02": 2.25, "2005-03": 2.25, "2005-04": 2.25, "2005-05": 2.25, "2005-06": 3.25, "2005-07": 3.25, "2005-08": 3.25, "2005-09": 3.25, "2005-10": 3.25, "2005-11": 3.25, "2005-12": 4.25, "2006-01": 4.25, "2006-02": 4.25, "2006-03": 4.25, "2006-04": 4.25, "2006-05": 4.25, "2006-06": 5.25, "2006-07": 5.25, "2006-08": 5.25, "2006-09": 5.25, "2006-10": 5.25, "2006-11": 5.25, "2006-12": 5.25, "2007-01": 5.25, "2007-02": 5.25, "2007-03": 5.25, "2007-04": 5.25, "2007-05": 5.25, "2007-06": 5.25, "2007-07": 5.25, "2007-08": 5.25, "2007-09": 4.75, "2007-10": 4.75, "2007-11": 4.75, "2007-12": 4.25, "2008-01": 4.25, "2008-02": 4.25, "2008-03": 2.25, "2008-04": 2.25, "2008-05": 2.25, "2008-06": 2.0, "2008-07": 2.0, "2008-08": 2.0, "2008-09": 2.0, "2008-10": 1.5, "2008-11": 1.5, "2008-12": 0.25, "2009-01": 0.25, "2009-02": 0.25, "2009-03": 0.25, "2009-04": 0.25, "2009-05": 0.25, "2009-06": 0.25, "2009-07": 0.25, "2009-08": 0.25, "2009-09": 0.25, "2009-10": 0.25, "2009-11": 0.25, "2009-12": 0.25, "2010-01": 0.25, "2010-02": 0.25, "2010-03": 0.25, "2010-04": 0.25, "2010-05": 0.25, "2010-06": 0.25, "2010-07": 0.25, "2010-08": 0.25, "2010-09": 0.25, "2010-10": 0.25, "2010-11": 0.25, "2010-12": 0.25, "2011-01": 0.25, "2011-02": 0.25, "2011-03": 0.25, "2011-04": 0.25, "2011-05": 0.25, "2011-06": 0.25, "2011-07": 0.25, "2011-08": 0.25, "2011-09": 0.25, "2011-10": 0.25, "2011-11": 0.25, "2011-12": 0.25, "2012-01": 0.25, "2012-02": 0.25, "2012-03": 0.25, "2012-04": 0.25, "2012-05": 0.25, "2012-06": 0.25, "2012-07": 0.25, "2012-08": 0.25, "2012-09": 0.25, "2012-10": 0.25, "2012-11": 0.25, "2012-12": 0.25, "2013-01": 0.25, "2013-02": 0.25, "2013-03": 0.25, "2013-04": 0.25, "2013-05": 0.25, "2013-06": 0.25, "2013-07": 0.25, "2013-08": 0.25, "2013-09": 0.25, "2013-10": 0.25, "2013-11": 0.25, "2013-12": 0.25, "2014-01": 0.25, "2014-02": 0.25, "2014-03": 0.25, "2014-04": 0.25, "2014-05": 0.25, "2014-06": 0.25, "2014-07": 0.25, "2014-08": 0.25, "2014-09": 0.25, "2014-10": 0.25, "2014-11": 0.25, "2014-12": 0.25, "2015-01": 0.25, "2015-02": 0.25, "2015-03": 0.25, "2015-04": 0.25, "2015-05": 0.25, "2015-06": 0.25, "2015-07": 0.25, "2015-08": 0.25, "2015-09": 0.25, "2015-10": 0.25, "2015-11": 0.25, "2015-12": 0.5, "2016-01": 0.5, "2016-02": 0.5, "2016-03": 0.5, "2016-04": 0.5, "2016-05": 0.5, "2016-06": 0.5, "2016-07": 0.5, "2016-08": 0.5, "2016-09": 0.5, "2016-10": 0.5, "2016-11": 0.5, "2016-12": 0.75, "2017-01": 0.75, "2017-02": 0.75, "2017-03": 0.75, "2017-04": 0.75, "2017-05": 0.75, "2017-06": 1.25, "2017-07": 1.25, "2017-08": 1.25, "2017-09": 1.25, "2017-10": 1.25, "2017-11": 1.25, "2017-12": 1.5, "2018-01": 1.5, "2018-02": 1.5, "2018-03": 1.5, "2018-04": 1.5, "2018-05": 1.5, "2018-06": 2.0, "2018-07": 2.0, "2018-08": 2.0, "2018-09": 2.0, "2018-10": 2.0, "2018-11": 2.0, "2018-12": 2.5, "2019-01": 2.5, "2019-02": 2.5, "2019-03": 2.5, "2019-04": 2.5, "2019-05": 2.5, "2019-06": 2.5, "2019-07": 2.5, "2019-08": 2.5, "2019-09": 2.0, "2019-10": 2.0, "2019-11": 2.0, "2019-12": 1.75, "2020-01": 1.75, "2020-02": 1.75, "2020-03": 0.25, "2020-04": 0.25, "2020-05": 0.25, "2020-06": 0.25, "2020-07": 0.25, "2020-08": 0.25, "2020-09": 0.25, "2020-10": 0.25, "2020-11": 0.25, "2020-12": 0.25, "2021-01": 0.25, "2021-02": 0.25, "2021-03": 0.25, "2021-04": 0.25, "2021-05": 0.25, "2021-06": 0.25, "2021-07": 0.25, "2021-08": 0.25, "2021-09": 0.25, "2021-10": 0.25, "2021-11": 0.25, "2021-12": 0.25, "2022-01": 0.25, "2022-02": 0.25, "2022-03": 0.5, "2022-04": 0.5, "2022-05": 1.0, "2022-06": 1.75, "2022-07": 1.75, "2022-08": 2.5, "2022-09": 3.25, "2022-10": 3.25, "2022-11": 4.0, "2022-12": 4.5, "2023-01": 4.5, "2023-02": 4.75, "2023-03": 5.0, "2023-04": 5.0, "2023-05": 5.25, "2023-06": 5.25, "2023-07": 5.5, "2023-08": 5.5, "2023-09": 5.5, "2023-10": 5.5, "2023-11": 5.5, "2023-12": 5.5, "2024-01": 5.5, "2024-02": 5.5, "2024-03": 5.5, "2024-04": 5.5, "2024-05": 5.5, "2024-06": 5.5, "2024-07": 5.5, "2024-08": 5.5, "2024-09": 5.0, "2024-10": 5.0, "2024-11": 4.75, "2024-12": 4.5, "2025-01": 4.5, "2025-02": 4.5, "2025-03": 4.5, "2025-04": 4.5, "2025-05": 4.5, "2025-06": 4.25, "2025-07": 4.25, "2025-08": 4.25, "2025-09": 4.0, "2025-10": 4.0, "2025-11": 4.0, "2025-12": 3.75, "2026-01": 3.75, "2026-02": 3.75, "2026-03": 3.5};
+
+// ── FRED config ───────────────────────────────────────────────────────────────
+const FRED_KEY    = 'c6e0e0c5a51a6c36d77ef3a7b57c1fa5';
+const FRED_BASE   = 'https://api.stlouisfed.org/fred/series/observations';
+const FRED_SERIES = ['DGS1MO','DGS3MO','DGS6MO','DGS1','DGS2','DGS3','DGS5','DGS7','DGS10','DGS20','DGS30'];
+const FRED_SP500  = 'SP500';
+const FRED_FFR    = 'FEDFUNDS';
+const CACHE_KEY   = 'yieldcurve_cache_v4';
+const CACHE_TTL   = 12 * 60 * 60 * 1000;
+
+// ── Constants ─────────────────────────────────────────────────────────────────
+const MATS   = ['1M','3M','6M','1Y','2Y','3Y','5Y','7Y','10Y','20Y','30Y'];
+const IDX_2Y = 4, IDX_10Y = 8, IDX_30Y = 10;
+let DATES    = Object.keys(YIELD_DATA).sort();
+let N        = DATES.length;
+let curIdx   = N - 1;
+let playing  = false, timer = null, rangeYrs = 20;
+let cc, sc;
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+const $     = id => document.getElementById(id);
+const fmtD  = d => { const [y,m]=d.split('-'); return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m-1]+' '+y; };
+const fmtY  = v => v!=null ? v.toFixed(2)+'%' : '—';
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+const log   = (msg,cls='info') => { const el=$('syncLog'); el.innerHTML+=`<div class="${cls}">${msg}</div>`; el.scrollTop=el.scrollHeight; };
+
+function getYields(d){ return YIELD_DATA[d] || YIELD_DATA[DATES.reduce((p,x)=>x<=d?x:p,DATES[0])]; }
+function getSP(d)    { return SP500_DATA[d]  || SP500_DATA[DATES.reduce((p,x)=>x<=d?x:p,DATES[0])]; }
+function getFFR(d)   { return FFR_DATA[d]    || FFR_DATA[DATES.reduce((p,x)=>x<=d?x:p,DATES[0])]; }
+function getSpread(d){ const v=getYields(d); return v?(v[IDX_10Y]-v[IDX_2Y])*100:null; }
+
+// ── FRED live fetch ───────────────────────────────────────────────────────────
+async function fredFetch(seriesId, startDate){
+  const url=`${FRED_BASE}?series_id=${seriesId}&observation_start=${startDate}&frequency=m&aggregation_method=avg&api_key=${FRED_KEY}&file_type=json`;
+  const r=await fetch(url); if(!r.ok) throw new Error(`HTTP ${r.status}`);
+  const d=await r.json(); if(!d.observations) throw new Error(d.error_message||'No data');
+  const out={};
+  d.observations.forEach(o=>{ if(o.value!=='.'&&!isNaN(parseFloat(o.value))) out[o.date.substring(0,7)]=parseFloat(o.value); });
+  return out;
+}
+
+async function syncFRED(){
+  const btn=$('btnSync'); btn.classList.add('syncing');
+  $('syncLog').innerHTML='';
+  try {
+    const cached=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');
+    if(cached&&Date.now()-cached.ts<CACHE_TTL){
+      log(`Using cache (${new Date(cached.ts).toLocaleTimeString()})`, 'info');
+      mergeLiveData(cached.yields, cached.sp500, cached.ffr||{});
+      btn.classList.remove('syncing'); return;
+    }
+  } catch(e){}
+  const startDate=DATES[DATES.length-1]+'-01';
+  log(`Fetching from ${startDate}...`);
+  try {
+    const newYields={};
+    for(let i=0;i<FRED_SERIES.length;i++){
+      log(`Fetching ${MATS[i]}...`);
+      try {
+        const obs=await fredFetch(FRED_SERIES[i],startDate);
+        Object.entries(obs).forEach(([d,v])=>{ if(!newYields[d]) newYields[d]=new Array(11).fill(null); newYields[d][i]=v; });
+        log(`  ✓ ${Object.keys(obs).length} months`, 'ok');
+      } catch(e){ log(`  ✗ ${e.message}`, 'err'); }
+      await new Promise(r=>setTimeout(r,80));
+    }
+    log('Fetching S&P 500...'); let newSP={};
+    try { newSP=await fredFetch(FRED_SP500,startDate); log(`  ✓ ${Object.keys(newSP).length} months`,'ok'); } catch(e){ log(`  ✗ ${e.message}`,'err'); }
+    log('Fetching Fed Funds Rate...'); let newFFR={};
+    try { newFFR=await fredFetch(FRED_FFR,startDate); log(`  ✓ ${Object.keys(newFFR).length} months`,'ok'); } catch(e){ log(`  ✗ ${e.message}`,'err'); }
+    try { localStorage.setItem(CACHE_KEY,JSON.stringify({ts:Date.now(),yields:newYields,sp500:newSP,ffr:newFFR})); log('Cached 12h','info'); } catch(e){}
+    mergeLiveData(newYields,newSP,newFFR);
+    log('Sync complete','ok');
+  } catch(e){ log(`Failed: ${e.message}`,'err'); setStatus('amber','Sync failed'); }
+  btn.classList.remove('syncing');
+}
+
+function mergeLiveData(newYields,newSP,newFFR={}){
+  let added=0,updated=0;
+  Object.entries(newYields).forEach(([d,vals])=>{
+    if(!vals||vals.every(v=>v===null)) return;
+    const emb=YIELD_DATA[d];
+    YIELD_DATA[d]=vals.map((v,i)=>v!==null?v:(emb?emb[i]:null));
+    if(emb) updated++; else added++;
+  });
+  Object.entries(newSP).forEach(([d,v])=>{ SP500_DATA[d]=v; });
+  Object.entries(newFFR).forEach(([d,v])=>{ FFR_DATA[d]=v; });
+  DATES=Object.keys(YIELD_DATA).sort(); N=DATES.length;
+  $('slider').max=N-1; curIdx=N-1; $('slider').value=curIdx;
+  const latest=DATES[N-1];
+  setStatus('green',`Live · ${fmtD(latest)}`);
+  $('lastSync').style.display='flex'; $('lastSyncText').textContent=`Synced ${new Date().toLocaleTimeString()}`;
+  $('fTxt').textContent=`1993–${latest.substring(0,4)} · ${N} months · ${added} new months added`;
+  updateSpreadChart(); update();
+}
+
+function setStatus(c,t){ $('statusDot').className=`dot ${c}`; $('statusText').textContent=t; }
+
+async function autoSync(){
+  const cached=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');
+  if(cached&&Date.now()-cached.ts<CACHE_TTL){ log(`Cache hit (${new Date(cached.ts).toLocaleDateString()})`,'info'); mergeLiveData(cached.yields,cached.sp500,cached.ffr||{}); return; }
+  log('Auto-syncing FRED...','info'); await syncFRED();
+}
+
+// ── Charts ────────────────────────────────────────────────────────────────────
+function buildCharts(){
+  const tt={backgroundColor:'#0d1117',borderColor:'rgba(255,255,255,0.08)',titleColor:'#9ca3af',bodyColor:'#e8eaed',padding:10,cornerRadius:4};
+
+  // Curve chart — FFR shown as a horizontal reference dot/line on the y axis
+  cc=new Chart($('curveChart'),{
+    type:'line',
+    data:{ labels:MATS, datasets:[
+      { label:'Current', data:[], borderColor:'#00d4aa', backgroundColor:'rgba(0,212,170,0.06)', fill:true, tension:.4, pointRadius:5, pointBackgroundColor:'#00d4aa', pointBorderColor:'#0a0c0f', pointBorderWidth:2, borderWidth:2.5, order:0 },
+      { label:'FFR',     data:[], borderColor:'#a78bfa', backgroundColor:'transparent', fill:false, tension:0, pointRadius:0, borderWidth:1.5, borderDash:[4,3], order:1 },
+      { label:'Date A',  data:[], borderColor:'#3b9eff', backgroundColor:'transparent', fill:false, tension:.4, pointRadius:3, pointBackgroundColor:'#3b9eff', borderWidth:1.5, borderDash:[6,3], hidden:true, order:2 },
+      { label:'Date B',  data:[], borderColor:'#f5a623', backgroundColor:'transparent', fill:false, tension:.4, pointRadius:3, pointBackgroundColor:'#f5a623', borderWidth:1.5, borderDash:[3,3], hidden:true, order:3 }
+    ]},
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:{duration:120},
+      plugins:{
+        legend:{display:false},
+        tooltip:{ ...tt, callbacks:{
+          title:i=>i[0].label+' maturity',
+          label:c=>{
+            if(c.datasetIndex===1) return ` Fed Funds: ${c.parsed.y.toFixed(2)}%`;
+            return ` ${c.dataset.label}: ${c.parsed.y!=null?c.parsed.y.toFixed(2)+'%':'N/A'}`;
+          }
+        }}
+      },
+      scales:{
+        x:{ ticks:{color:'#6b7280',font:{size:10,family:"'IBM Plex Mono'"}}, grid:{color:'rgba(255,255,255,0.04)'}, border:{color:'rgba(255,255,255,0.1)'} },
+        y:{ ticks:{color:'#6b7280',font:{size:10,family:"'IBM Plex Mono'"},callback:v=>v.toFixed(1)+'%'}, grid:{color:'rgba(255,255,255,0.04)'}, border:{display:false} }
+      }
+    }
+  });
+
+  // Spread chart — spread, S&P, FFR on shared axis
+  sc=new Chart($('spreadChart'),{
+    type:'line',
+    data:{ labels:[], datasets:[
+      { label:'2s10s',  data:[], borderColor:'#00d4aa', fill:'origin', tension:.3, pointRadius:0, borderWidth:1.5, yAxisID:'yL', order:3 },
+      { label:'S&P',    data:[], borderColor:'#f5a623', backgroundColor:'transparent', fill:false, tension:.3, pointRadius:0, borderWidth:1.5, borderDash:[4,2], yAxisID:'yR', order:2 },
+      { label:'FFR',    data:[], borderColor:'#a78bfa', backgroundColor:'rgba(167,139,250,0.05)', fill:false, tension:0, pointRadius:0, borderWidth:2, yAxisID:'yL', order:1 },
+      { label:'Cursor', data:[], borderColor:'rgba(255,255,255,.3)', fill:false, pointRadius:0, borderWidth:1, borderDash:[3,4], yAxisID:'yL', order:0 }
+    ]},
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:false,
+      plugins:{
+        legend:{display:false},
+        tooltip:{ ...tt, mode:'index', intersect:false, callbacks:{
+          title:i=>fmtD(i[0].label),
+          label:c=>{
+            if(c.datasetIndex===0) return ` 2s10s: ${c.parsed.y.toFixed(0)}bps`;
+            if(c.datasetIndex===1) return ` S&P 500: ${Math.round(c.parsed.y*10)}`;
+            if(c.datasetIndex===2) return ` Fed Funds: ${c.parsed.y.toFixed(2)}%`;
+            return null;
+          }
+        }}
+      },
+      scales:{
+        x:{ ticks:{color:'#6b7280',font:{size:9,family:"'IBM Plex Mono'"},maxTicksLimit:7}, grid:{color:'rgba(255,255,255,0.03)'}, border:{color:'rgba(255,255,255,0.1)'} },
+        yL:{ position:'left',  ticks:{color:'#6b7280',font:{size:9,family:"'IBM Plex Mono'"},callback:v=>v+'bps'}, grid:{color:'rgba(255,255,255,0.03)'}, border:{display:false} },
+        yR:{ position:'right', ticks:{color:'#f5a623',font:{size:9,family:"'IBM Plex Mono'"},callback:v=>v>100?(v/10).toFixed(0)+'k':v}, grid:{display:false}, border:{display:false} }
+      }
+    }
+  });
+}
+
+// ── Update spread chart ───────────────────────────────────────────────────────
+function updateSpreadChart(){
+  const cutoff=rangeYrs===0?DATES[0]:()=>{ const d=new Date(); d.setFullYear(d.getFullYear()-rangeYrs); return d.toISOString().substring(0,7); };
+  const co=typeof cutoff==='function'?cutoff():cutoff;
+  const labels=DATES.filter(d=>d>=co);
+  const spreadSeries=labels.map(d=>{ const s=getSpread(d); return s!=null?Math.round(s):null; });
+  const rawSP=labels.map(d=>getSP(d));
+  const firstSP=rawSP.find(v=>v!=null)||1;
+  const spSeries=rawSP.map(v=>v!=null?+(v/firstSP*100/10).toFixed(2):null);
+
+  // FFR in bps so it shares the left axis with spread (scale: 1% = 100bps)
+  const ffrSeries=labels.map(d=>{ const f=getFFR(d); return f!=null?+(f*100).toFixed(0):null; });
+
+  const shadeInv=$('togInv').checked;
+  sc.data.labels=labels;
+  sc.data.datasets[0].data=spreadSeries;
+  sc.data.datasets[0].segment=shadeInv?{
+    borderColor:c=>c.p0.parsed.y<0?'#ff4d6d':'#00d4aa',
+    backgroundColor:c=>c.p0.parsed.y<0?'rgba(255,77,109,0.15)':'rgba(0,212,170,0.06)'
+  }:{};
+  sc.data.datasets[1].data=spSeries;
+  sc.data.datasets[1].hidden=!$('togSP').checked;
+  sc.data.datasets[2].data=ffrSeries;
+  sc.data.datasets[2].hidden=!$('togFFR').checked;
+  sc.data.datasets[3].data=labels.map(()=>null);
+  sc.update('none');
+}
+
+// ── Update everything ─────────────────────────────────────────────────────────
+function update(){
+  const date=DATES[curIdx]; if(!date) return;
+  $('dBig').textContent=fmtD(date);
+  $('dSmall').textContent=date;
+  $('slider').value=curIdx;
+
+  const v=getYields(date);
+  const y2=v?v[IDX_2Y]:null, y10=v?v[IDX_10Y]:null, y30=v?v[IDX_30Y]:null;
+  const spd=y2!=null&&y10!=null?(y10-y2)*100:null;
+  const inv=spd!=null&&spd<0;
+  const ffr=getFFR(date);
+
+  $('v2y').textContent=fmtY(y2);
+  $('v10y').textContent=fmtY(y10);
+  $('v30y').textContent=fmtY(y30);
+  $('vSpread').textContent=spd!=null?(spd>=0?'+':'')+spd.toFixed(0)+'bps':'—';
+  $('vFFR').textContent=ffr!=null?ffr.toFixed(2)+'%':'—';
+  $('invBanner').classList.toggle('show',inv);
+  $('mSpread').classList.toggle('inv-on',inv);
+
+  // FFR pill on curve chart
+  $('ffrPillVal').textContent=ffr!=null?ffr.toFixed(2)+'%':'—';
+  $('ffrPill').style.display=$('togFFR').checked?'block':'none';
+
+  // Curve chart datasets
+  const ffrArr=ffr!=null?new Array(MATS.length).fill(ffr):[];
+  cc.data.datasets[0].data=v;
+  cc.data.datasets[0].borderColor=inv?'#ff4d6d':'#00d4aa';
+  cc.data.datasets[0].pointBackgroundColor=inv?'#ff4d6d':'#00d4aa';
+  cc.data.datasets[0].backgroundColor=inv?'rgba(255,77,109,0.06)':'rgba(0,212,170,0.06)';
+  cc.data.datasets[1].data=ffrArr;
+  cc.data.datasets[1].hidden=!$('togFFR').checked;
+  cc.update('none');
+
+  $('chDesc').textContent=`${fmtD(date)}  ·  ${inv?'⚠ INVERTED — short rates exceed long rates':'Normal upward-sloping curve'}${ffr!=null?'  ·  FFR: '+ffr.toFixed(2)+'%':''}`;
+
+  // Cursor on spread chart
+  const labels=sc.data.labels;
+  if(labels.length){ const ci=labels.indexOf(date); sc.data.datasets[3].data=labels.map((_,i)=>i===ci?800:null); sc.update('none'); }
+}
+
+// ── Compare ───────────────────────────────────────────────────────────────────
+function applyCompare(){
+  const a=$('cmpA').value, b=$('cmpB').value;
+  const snap=d=>DATES.find(x=>x>=d)||DATES[N-1];
+  if(a){ const sd=snap(a); cc.data.datasets[2].data=getYields(sd); cc.data.datasets[2].hidden=false; $('legA').style.display='flex'; $('legALbl').textContent=fmtD(sd); }
+  if(b){ const sd=snap(b); cc.data.datasets[3].data=getYields(sd); cc.data.datasets[3].hidden=false; $('legB').style.display='flex'; $('legBLbl').textContent=fmtD(sd); }
+  cc.update(); $('btnCompare').classList.add('on');
+}
+function clearCompare(){
+  $('cmpA').value=''; $('cmpB').value='';
+  [2,3].forEach(i=>{ cc.data.datasets[i].data=[]; cc.data.datasets[i].hidden=true; });
+  $('legA').style.display='none'; $('legB').style.display='none';
+  cc.update(); $('btnCompare').classList.remove('on');
+}
+
+// ── Playback ──────────────────────────────────────────────────────────────────
+function stepTo(i){ curIdx=clamp(i,0,N-1); update(); }
+function togglePlay(){
+  playing=!playing;
+  $('playIcon').innerHTML=playing?'<rect x="2" y="1" width="3" height="10"/><rect x="7" y="1" width="3" height="10"/>':'<polygon points="2,1 10,6 2,11"/>';
+  $('btnPlay').classList.toggle('on',playing);
+  if(playing) tick(); else clearTimeout(timer);
+}
+function tick(){ if(!playing) return; if(curIdx>=N-1){togglePlay();return;} stepTo(curIdx+1); timer=setTimeout(tick,+$('speed').value); }
+
+// ── Export ────────────────────────────────────────────────────────────────────
+function exportPNG(){ const a=document.createElement('a'); a.download=`yield-curve-${DATES[curIdx]}.png`; a.href=$('curveChart').toDataURL(); a.click(); }
+function exportCSV(){
+  const d=DATES[curIdx],v=getYields(d),ffr=getFFR(d);
+  let csv='Date,Maturity,Months,Yield,FFR\n';
+  MATS.forEach((m,i)=>csv+=`${d},${m},${[1,3,6,12,24,36,60,84,120,240,360][i]},${v?v[i]:''},${ffr||''}\n`);
+  const a=document.createElement('a'); a.download=`yield-curve-${d}.csv`; a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.click();
+}
+
+// ── Wire events ───────────────────────────────────────────────────────────────
+function wireEvents(){
+  $('slider').max=N-1; $('slider').value=N-1;
+  $('slider').addEventListener('input',e=>{if(playing)togglePlay();stepTo(+e.target.value);});
+  $('btnPlay').addEventListener('click',togglePlay);
+  $('btnBack').addEventListener('click',()=>{if(playing)togglePlay();stepTo(curIdx-1);});
+  $('btnFwd').addEventListener('click',()=>{if(playing)togglePlay();stepTo(curIdx+1);});
+  $('btnSync').addEventListener('click',syncFRED);
+  $('btnCompare').addEventListener('click',applyCompare);
+  $('btnClear').addEventListener('click',clearCompare);
+  $('togSP').addEventListener('change',()=>{ sc.data.datasets[1].hidden=!$('togSP').checked; sc.update(); });
+  $('togFFR').addEventListener('change',()=>{
+    cc.data.datasets[1].hidden=!$('togFFR').checked;
+    sc.data.datasets[2].hidden=!$('togFFR').checked;
+    $('ffrPill').style.display=$('togFFR').checked?'block':'none';
+    cc.update(); sc.update();
+  });
+  $('togInv').addEventListener('change',updateSpreadChart);
+  $('btnPNG').addEventListener('click',exportPNG);
+  $('btnCSV').addEventListener('click',exportCSV);
+  document.querySelectorAll('.rbtn').forEach(btn=>btn.addEventListener('click',()=>{
+    document.querySelectorAll('.rbtn').forEach(b=>b.classList.remove('on'));
+    btn.classList.add('on'); rangeYrs=+btn.dataset.y; updateSpreadChart(); update();
+  }));
+  document.addEventListener('keydown',e=>{
+    if(['INPUT','SELECT'].includes(e.target.tagName)) return;
+    if(e.key===' '){e.preventDefault();togglePlay();}
+    if(e.key==='ArrowRight'){if(playing)togglePlay();stepTo(curIdx+1);}
+    if(e.key==='ArrowLeft'){if(playing)togglePlay();stepTo(curIdx-1);}
+  });
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+buildCharts();
+updateSpreadChart();
+curIdx=N-1; update();
+wireEvents();
+setTimeout(autoSync,800);
+</script>
+</body>
+</html>
