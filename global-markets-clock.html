@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Global Equity Markets Clock</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-primary: #0a0e17;
+    --bg-card: #111827;
+    --bg-card-hover: #1a2236;
+    --border: #1e293b;
+    --border-glow: #334155;
+    --text-primary: #e2e8f0;
+    --text-secondary: #94a3b8;
+    --text-dim: #475569;
+    --green: #22c55e;
+    --green-dim: rgba(34, 197, 94, 0.15);
+    --green-glow: rgba(34, 197, 94, 0.3);
+    --red: #ef4444;
+    --red-dim: rgba(239, 68, 68, 0.12);
+    --amber: #f59e0b;
+    --amber-dim: rgba(245, 158, 11, 0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .bg-grid {
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(rgba(30, 41, 59, 0.3) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(30, 41, 59, 0.3) 1px, transparent 1px);
+    background-size: 60px 60px;
+    mask-image: radial-gradient(ellipse at 50% 30%, black 20%, transparent 70%);
+  }
+
+  /* ── Ticker Strip ── */
+  .ticker-strip {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    width: 100%;
+    height: 46px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(10, 14, 23, 0.92);
+    backdrop-filter: blur(12px);
+    overflow: hidden;
+  }
+  .ticker-strip .tradingview-widget-container { height: 46px !important; }
+
+  .container {
+    position: relative; z-index: 1;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 40px 24px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+
+  header .eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 12px;
+  }
+
+  header h1 {
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--text-primary);
+    letter-spacing: -0.5px;
+  }
+
+  header .utc-time {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    color: var(--text-secondary);
+    margin-top: 10px;
+  }
+
+  .status-bar {
+    display: flex;
+    justify-content: center;
+    gap: 28px;
+    margin-bottom: 40px;
+    flex-wrap: wrap;
+  }
+
+  .status-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text-secondary);
+  }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+  }
+
+  .status-dot.open { background: var(--green); box-shadow: 0 0 8px var(--green-glow); }
+  .status-dot.closed { background: var(--red); }
+  .status-dot.pre { background: var(--amber); }
+
+  .markets-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 16px;
+  }
+
+  .market-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 22px;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .market-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    border-radius: 12px 12px 0 0;
+    transition: opacity 0.3s;
+  }
+
+  .market-card.open::before { background: var(--green); opacity: 1; }
+  .market-card.closed::before { background: var(--red); opacity: 0.5; }
+  .market-card.pre::before { background: var(--amber); opacity: 0.8; }
+
+  .market-card:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--border-glow);
+    transform: translateY(-2px);
+  }
+
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 14px;
+  }
+
+  .market-flag {
+    font-size: 28px;
+    line-height: 1;
+    margin-right: 12px;
+  }
+
+  .market-name {
+    font-weight: 600;
+    font-size: 15px;
+    color: var(--text-primary);
+  }
+
+  .market-exchange {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+
+  .market-status-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .market-status-badge.open { color: var(--green); background: var(--green-dim); }
+  .market-status-badge.closed { color: var(--red); background: var(--red-dim); }
+  .market-status-badge.pre { color: var(--amber); background: var(--amber-dim); }
+
+  .card-time-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+
+  .local-time-label {
+    font-size: 11px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 2px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .local-time {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 26px;
+    font-weight: 400;
+    color: var(--text-primary);
+    letter-spacing: 1px;
+  }
+
+  .local-time .seconds {
+    font-size: 14px;
+    color: var(--text-dim);
+  }
+
+  .local-date {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 1px;
+  }
+
+  .hours-block { text-align: right; }
+
+  .hours-label {
+    font-size: 11px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 2px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .hours-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+
+  /* ── Mini Chart ── */
+  .index-chart-container {
+    margin-top: 14px;
+    border-radius: 8px;
+    overflow: hidden;
+    height: 148px;
+    background: #0d1117;
+    border: 1px solid rgba(30, 41, 59, 0.5);
+  }
+  .index-chart-container iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    display: block;
+  }
+
+  .session-bar {
+    margin-top: 14px;
+    height: 4px;
+    background: rgba(30, 41, 59, 0.8);
+    border-radius: 2px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .session-fill {
+    position: absolute;
+    top: 0; left: 0;
+    height: 100%;
+    border-radius: 2px;
+    transition: width 1s linear;
+  }
+
+  .session-fill.open { background: var(--green); }
+  .session-fill.pre { background: var(--amber); }
+  .session-fill.closed { background: transparent; }
+
+  .countdown-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+  }
+
+  .countdown-text {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .countdown-text span { color: var(--text-secondary); }
+
+  .timezone-offset {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .tv-attribution {
+    text-align: center;
+    margin-top: 40px;
+    font-size: 11px;
+    color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .tv-attribution a {
+    color: var(--text-secondary);
+    text-decoration: none;
+  }
+  .tv-attribution a:hover { text-decoration: underline; }
+
+  @media (max-width: 600px) {
+    .container { padding: 24px 14px; }
+    header h1 { font-size: 22px; }
+    .markets-grid { grid-template-columns: 1fr; }
+    .status-bar { gap: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── TradingView Scrolling Ticker Tape ── -->
+<div class="ticker-strip">
+  <div class="tradingview-widget-container">
+    <div class="tradingview-widget-container__widget"></div>
+    <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js" async>
+    {
+      "symbols": [
+        {"proName":"FOREXCOM:SPXUSD","title":"S&P 500"},
+        {"proName":"FOREXCOM:NSXUSD","title":"US 100"},
+        {"proName":"INDEX:DJI","title":"Dow 30"},
+        {"proName":"LSE:UKX","title":"FTSE 100"},
+        {"proName":"INDEX:NKY","title":"Nikkei 225"},
+        {"proName":"INDEX:HSI","title":"Hang Seng"},
+        {"proName":"SSE:000001","title":"SSE Comp"},
+        {"proName":"INDEX:DAX","title":"DAX"},
+        {"proName":"INDEX:AXJO","title":"ASX 200"},
+        {"proName":"TSX:TXCX","title":"TSX Comp"},
+        {"proName":"BSE:SENSEX","title":"SENSEX"},
+        {"proName":"BMFBOVESPA:IBOV","title":"IBOVESPA"},
+        {"proName":"KRX:KOSPI","title":"KOSPI"},
+        {"proName":"INDEX:STI","title":"STI"}
+      ],
+      "showSymbolLogo": true,
+      "isTransparent": true,
+      "displayMode": "adaptive",
+      "colorTheme": "dark",
+      "locale": "en"
+    }
+    </script>
+  </div>
+</div>
+
+<div class="bg-grid"></div>
+<div class="container">
+  <header>
+    <div class="eyebrow">Live · Global Markets</div>
+    <h1>Equity Markets Clock</h1>
+    <div class="utc-time" id="utcTime"></div>
+  </header>
+
+  <div class="status-bar">
+    <div class="status-item"><div class="status-dot open"></div><span id="openCount">0</span> Open</div>
+    <div class="status-item"><div class="status-dot pre"></div><span id="preCount">0</span> Pre / Post</div>
+    <div class="status-item"><div class="status-dot closed"></div><span id="closedCount">0</span> Closed</div>
+  </div>
+
+  <div class="markets-grid" id="marketsGrid"></div>
+
+  <div class="tv-attribution">
+    Market data by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>
+  </div>
+</div>
+
+<script>
+const markets = [
+  {
+    name: "New York", exchange: "NYSE / NASDAQ", flag: "🇺🇸",
+    tz: "America/New_York", openH: 9, openM: 30, closeH: 16, closeM: 0,
+    preOpenH: 4, preOpenM: 0, postCloseH: 20, postCloseM: 0, days: [1,2,3,4,5],
+    tvSymbol: "FOREXCOM:SPXUSD"
+  },
+  {
+    name: "London", exchange: "LSE", flag: "🇬🇧",
+    tz: "Europe/London", openH: 8, openM: 0, closeH: 16, closeM: 30,
+    preOpenH: 7, preOpenM: 0, postCloseH: 17, postCloseM: 30, days: [1,2,3,4,5],
+    tvSymbol: "LSE:UKX"
+  },
+  {
+    name: "Tokyo", exchange: "TSE / JPX", flag: "🇯🇵",
+    tz: "Asia/Tokyo", openH: 9, openM: 0, closeH: 15, closeM: 0,
+    preOpenH: 8, preOpenM: 0, postCloseH: 15, postCloseM: 30, days: [1,2,3,4,5],
+    tvSymbol: "INDEX:NKY"
+  },
+  {
+    name: "Hong Kong", exchange: "HKEX", flag: "🇭🇰",
+    tz: "Asia/Hong_Kong", openH: 9, openM: 30, closeH: 16, closeM: 0,
+    preOpenH: 9, preOpenM: 0, postCloseH: 16, postCloseM: 10, days: [1,2,3,4,5],
+    tvSymbol: "INDEX:HSI"
+  },
+  {
+    name: "Shanghai", exchange: "SSE", flag: "🇨🇳",
+    tz: "Asia/Shanghai", openH: 9, openM: 30, closeH: 15, closeM: 0,
+    preOpenH: 9, preOpenM: 15, postCloseH: 15, postCloseM: 0, days: [1,2,3,4,5],
+    tvSymbol: "SSE:000001"
+  },
+  {
+    name: "Frankfurt", exchange: "XETRA", flag: "🇩🇪",
+    tz: "Europe/Berlin", openH: 9, openM: 0, closeH: 17, closeM: 30,
+    preOpenH: 8, preOpenM: 0, postCloseH: 22, postCloseM: 0, days: [1,2,3,4,5],
+    tvSymbol: "INDEX:DAX"
+  },
+  {
+    name: "Sydney", exchange: "ASX", flag: "🇦🇺",
+    tz: "Australia/Sydney", openH: 10, openM: 0, closeH: 16, closeM: 0,
+    preOpenH: 7, preOpenM: 0, postCloseH: 16, postCloseM: 10, days: [1,2,3,4,5],
+    tvSymbol: "INDEX:AXJO"
+  },
+  {
+    name: "Toronto", exchange: "TSX", flag: "🇨🇦",
+    tz: "America/Toronto", openH: 9, openM: 30, closeH: 16, closeM: 0,
+    preOpenH: 7, preOpenM: 0, postCloseH: 17, postCloseM: 0, days: [1,2,3,4,5],
+    tvSymbol: "TSX:TXCX"
+  },
+  {
+    name: "Mumbai", exchange: "NSE / BSE", flag: "🇮🇳",
+    tz: "Asia/Kolkata", openH: 9, openM: 15, closeH: 15, closeM: 30,
+    preOpenH: 9, preOpenM: 0, postCloseH: 15, postCloseM: 40, days: [1,2,3,4,5],
+    tvSymbol: "BSE:SENSEX"
+  },
+  {
+    name: "São Paulo", exchange: "B3", flag: "🇧🇷",
+    tz: "America/Sao_Paulo", openH: 10, openM: 0, closeH: 17, closeM: 0,
+    preOpenH: 9, preOpenM: 45, postCloseH: 17, postCloseM: 30, days: [1,2,3,4,5],
+    tvSymbol: "BMFBOVESPA:IBOV"
+  },
+  {
+    name: "Seoul", exchange: "KRX", flag: "🇰🇷",
+    tz: "Asia/Seoul", openH: 9, openM: 0, closeH: 15, closeM: 30,
+    preOpenH: 8, preOpenM: 30, postCloseH: 16, postCloseM: 0, days: [1,2,3,4,5],
+    tvSymbol: "KRX:KOSPI"
+  },
+  {
+    name: "Singapore", exchange: "SGX", flag: "🇸🇬",
+    tz: "Asia/Singapore", openH: 9, openM: 0, closeH: 17, closeM: 0,
+    preOpenH: 8, preOpenM: 30, postCloseH: 17, postCloseM: 6, days: [1,2,3,4,5],
+    tvSymbol: "INDEX:STI"
+  }
+];
+
+function getLocalNow(tz) {
+  return new Date(new Date().toLocaleString('en-US', { timeZone: tz }));
+}
+function toMin(h, m) { return h * 60 + m; }
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function getMarketStatus(m) {
+  const now = getLocalNow(m.tz);
+  const day = now.getDay();
+  if (!m.days.includes(day)) return { status: 'closed', label: 'Weekend' };
+  const nowMin = toMin(now.getHours(), now.getMinutes());
+  const openMin = toMin(m.openH, m.openM);
+  const closeMin = toMin(m.closeH, m.closeM);
+  const preMin = toMin(m.preOpenH, m.preOpenM);
+  const postMin = toMin(m.postCloseH, m.postCloseM);
+  if (nowMin >= openMin && nowMin < closeMin) {
+    return { status: 'open', label: 'Open', progress: (nowMin - openMin) / (closeMin - openMin) };
+  } else if (nowMin >= preMin && nowMin < openMin) {
+    return { status: 'pre', label: 'Pre-Mkt', progress: (nowMin - preMin) / (openMin - preMin) };
+  } else if (nowMin >= closeMin && nowMin < postMin) {
+    return { status: 'pre', label: 'Post-Mkt', progress: (nowMin - closeMin) / (postMin - closeMin) };
+  }
+  return { status: 'closed', label: 'Closed', progress: 0 };
+}
+
+function getCountdown(m) {
+  const now = getLocalNow(m.tz);
+  const day = now.getDay();
+  const nowMin = toMin(now.getHours(), now.getMinutes());
+  const openMin = toMin(m.openH, m.openM);
+  const closeMin = toMin(m.closeH, m.closeM);
+  const st = getMarketStatus(m);
+  if (st.status === 'open') {
+    const diff = closeMin - nowMin;
+    return `Closes in <span>${Math.floor(diff/60)}h ${diff%60}m</span>`;
+  } else if (st.status === 'pre' && st.label === 'Pre-Mkt') {
+    const diff = openMin - nowMin;
+    return `Opens in <span>${Math.floor(diff/60)}h ${diff%60}m</span>`;
+  } else {
+    if (!m.days.includes(day)) {
+      return `Opens in <span>${day === 0 ? 1 : day === 6 ? 2 : 1}d</span>`;
+    }
+    if (nowMin >= closeMin) return `Opens <span>tomorrow</span>`;
+    const diff = openMin - nowMin;
+    if (diff > 0) return `Opens in <span>${Math.floor(diff/60)}h ${diff%60}m</span>`;
+    return `Opens <span>tomorrow</span>`;
+  }
+}
+
+function fmtTime(tz) {
+  const now = new Date();
+  const hm = now.toLocaleTimeString('en-US', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false });
+  const s = now.toLocaleTimeString('en-US', { timeZone: tz, second: '2-digit', hour12: false }).split(':')[2];
+  return { hm, s };
+}
+
+function fmtDate(tz) {
+  return new Date().toLocaleDateString('en-US', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+function getUTCOffset(tz) {
+  const parts = new Date().toLocaleString('en-US', { timeZone: tz, timeZoneName: 'shortOffset' });
+  const match = parts.match(/GMT([+-]\d+:?\d*)/);
+  return match ? 'UTC' + match[1] : '';
+}
+
+function buildTVWidget(symbol) {
+  const cfg = encodeURIComponent(JSON.stringify({
+    symbol: symbol,
+    width: "100%",
+    height: "100%",
+    dateRange: "1D",
+    colorTheme: "dark",
+    isTransparent: true,
+    autosize: true,
+    largeChartUrl: "",
+    noTimeScale: false,
+    chartOnly: false
+  }));
+  return `<iframe src="https://s.tradingview.com/embed-widget/mini-symbol-overview/?locale=en#${cfg}" frameborder="0" allowtransparency="true" scrolling="no" loading="lazy"></iframe>`;
+}
+
+// Build cards once (iframes persist), update dynamic text every second
+function buildCards() {
+  const grid = document.getElementById('marketsGrid');
+  markets.forEach((m, i) => {
+    const card = document.createElement('div');
+    card.className = 'market-card';
+    card.id = `card-${i}`;
+    card.innerHTML = `
+      <div class="card-top">
+        <div style="display:flex;align-items:center;">
+          <span class="market-flag">${m.flag}</span>
+          <div>
+            <div class="market-name">${m.name}</div>
+            <div class="market-exchange">${m.exchange}</div>
+          </div>
+        </div>
+        <div class="market-status-badge" id="badge-${i}"></div>
+      </div>
+      <div class="card-time-row">
+        <div>
+          <div class="local-time-label">Local Time</div>
+          <div class="local-time" id="time-${i}"></div>
+          <div class="local-date" id="date-${i}"></div>
+        </div>
+        <div class="hours-block">
+          <div class="hours-label">Trading Hours</div>
+          <div class="hours-value">${pad(m.openH)}:${pad(m.openM)} – ${pad(m.closeH)}:${pad(m.closeM)}</div>
+        </div>
+      </div>
+      <div class="index-chart-container">${buildTVWidget(m.tvSymbol)}</div>
+      <div class="session-bar"><div class="session-fill" id="fill-${i}"></div></div>
+      <div class="countdown-row">
+        <div class="countdown-text" id="countdown-${i}"></div>
+        <div class="timezone-offset">${getUTCOffset(m.tz)}</div>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function updateCards() {
+  let openC = 0, preC = 0, closedC = 0;
+  markets.forEach((m, i) => {
+    const st = getMarketStatus(m);
+    if (st.status === 'open') openC++;
+    else if (st.status === 'pre') preC++;
+    else closedC++;
+    const t = fmtTime(m.tz);
+    document.getElementById(`card-${i}`).className = `market-card ${st.status}`;
+    const badge = document.getElementById(`badge-${i}`);
+    badge.className = `market-status-badge ${st.status}`;
+    badge.textContent = st.label;
+    document.getElementById(`time-${i}`).innerHTML = `${t.hm}<span class="seconds">:${t.s}</span>`;
+    document.getElementById(`date-${i}`).textContent = fmtDate(m.tz);
+    const fill = document.getElementById(`fill-${i}`);
+    fill.className = `session-fill ${st.status}`;
+    fill.style.width = `${(st.progress || 0) * 100}%`;
+    document.getElementById(`countdown-${i}`).innerHTML = getCountdown(m);
+  });
+  document.getElementById('openCount').textContent = openC;
+  document.getElementById('preCount').textContent = preC;
+  document.getElementById('closedCount').textContent = closedC;
+}
+
+function updateUTC() {
+  const now = new Date();
+  const utc = now.toLocaleTimeString('en-US', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  const d = now.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  document.getElementById('utcTime').textContent = `UTC ${utc} · ${d}`;
+}
+
+buildCards();
+updateCards();
+updateUTC();
+setInterval(() => { updateCards(); updateUTC(); }, 1000);
+</script>
+</body>
+</html>
