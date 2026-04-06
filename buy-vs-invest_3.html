@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Buy vs. Invest | Tangent Financial</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>Chart.register(Chart.Filler);</script>
+<style>
+:root {
+  --navy:     #1a2535;
+  --navy2:    #243044;
+  --slate:    #4a5568;
+  --muted:    #8a97a8;
+  --border:   #dde3ea;
+  --border2:  #c8d0d9;
+  --bg:       #ffffff;
+  --bg2:      #f7f8fa;
+  --bg3:      #f0f2f5;
+  --cream:    #f4f1ec;
+  --accent:   #2c5f8a;
+  --accent-lt:#e8f0f7;
+  --gold:     #a8834a;
+  --gold-mid: #c9a96a;
+  --gold-lt:  #f5efe4;
+  --green:    #2d7a5f;
+  --green-lt: #e8f5f0;
+  --red:      #c0533a;
+  --red-lt:   #fbeae6;
+  --home:     #2c5f8a;
+  --home-lt:  rgba(44,95,138,0.12);
+  --invest:   #2d7a5f;
+  --invest-lt:rgba(45,122,95,0.12);
+  --serif:    'Cormorant Garamond', Georgia, serif;
+  --sans:     'DM Sans', sans-serif;
+  --mono:     'DM Mono', monospace;
+  --r:        4px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; font-family: var(--sans); background: var(--bg2); color: var(--navy); font-weight: 300; }
+
+/* ── App shell ── */
+.app { display: grid; grid-template-rows: 56px 1fr; height: 100vh; overflow: hidden; }
+
+/* ── Header ── */
+header {
+  background: var(--navy); color: white;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 28px; border-bottom: 1px solid rgba(255,255,255,0.08);
+  flex-shrink: 0;
+}
+.h-logo { display: flex; align-items: center; gap: 12px; }
+.h-brand { font-family: var(--serif); font-size: 17px; font-weight: 400; color: white; letter-spacing: 0.02em; }
+.h-divider { width: 1px; height: 18px; background: rgba(255,255,255,0.2); }
+.h-title { font-size: 12px; font-weight: 400; color: rgba(255,255,255,0.55); letter-spacing: 0.06em; text-transform: uppercase; }
+.h-right { display: flex; align-items: center; gap: 8px; }
+.h-badge {
+  font-family: var(--mono); font-size: 10px;
+  padding: 4px 10px; border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.15);
+  color: rgba(255,255,255,0.5);
+  display: flex; align-items: center; gap: 5px;
+}
+.h-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--gold-mid); }
+
+/* ── Body ── */
+.body { display: grid; grid-template-columns: 340px 1fr; overflow: hidden; min-height: 0; }
+
+/* ── Sidebar ── */
+.sidebar { background: var(--bg); border-right: 1px solid var(--border); overflow-y: auto; display: flex; flex-direction: column; }
+.sidebar::-webkit-scrollbar { width: 3px; }
+.sidebar::-webkit-scrollbar-thumb { background: var(--border2); }
+
+.tab-nav { display: flex; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.tab-btn {
+  flex: 1; padding: 13px 0; border: none; background: none; cursor: pointer;
+  font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--muted); border-bottom: 2px solid transparent;
+  transition: all 0.18s; margin-bottom: -1px;
+}
+.tab-btn:hover { color: var(--navy); }
+.tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab-btn.active.home-tab { color: var(--home); border-bottom-color: var(--home); }
+.tab-btn.active.invest-tab { color: var(--invest); border-bottom-color: var(--invest); }
+
+.tab-panel { display: none; padding: 20px 20px 24px; flex: 1; }
+.tab-panel.active { display: block; }
+
+/* Fields */
+.field-group { margin-bottom: 20px; }
+.field-group-title {
+  font-family: var(--mono); font-size: 9px; font-weight: 500; letter-spacing: 0.18em;
+  text-transform: uppercase; color: var(--muted); padding-bottom: 8px;
+  border-bottom: 1px solid var(--border); margin-bottom: 12px;
+}
+.field { margin-bottom: 14px; }
+.field:last-child { margin-bottom: 0; }
+.field-label {
+  display: flex; justify-content: space-between; align-items: baseline;
+  margin-bottom: 5px;
+}
+.field-label span { font-size: 12px; color: var(--slate); font-weight: 300; letter-spacing: 0.01em; }
+.field-label strong { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--navy); }
+
+input[type=range] {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 2px; background: var(--border2);
+  outline: none; cursor: pointer; border-radius: 1px;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 15px; height: 15px; border-radius: 50%;
+  background: var(--bg); border: 2px solid var(--navy);
+  cursor: pointer; transition: border-color 0.15s, transform 0.15s;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+}
+input[type=range]::-webkit-slider-thumb:hover { border-color: var(--gold); transform: scale(1.15); }
+input[type=range]::-moz-range-thumb {
+  width: 15px; height: 15px; border-radius: 50%;
+  background: var(--bg); border: 2px solid var(--navy); cursor: pointer;
+}
+.range-ends { display: flex; justify-content: space-between; margin-top: 3px; font-size: 10px; color: var(--muted); }
+
+/* Allocation widget */
+.alloc-widget { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin: 8px 0 4px; }
+.alloc-cash    { background: #6b7280; transition: width 0.2s; }
+.alloc-fi      { background: var(--accent); transition: width 0.2s; }
+.alloc-eq      { background: var(--invest); transition: width 0.2s; }
+.alloc-labels  { display: flex; gap: 12px; font-size: 10px; color: var(--muted); }
+.alloc-label   { display: flex; align-items: center; gap: 4px; }
+.alloc-dot     { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+
+/* Calc button */
+.calc-btn {
+  width: 100%; height: 40px; margin-top: 16px;
+  background: var(--navy); color: white; border: none; border-radius: var(--r);
+  font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: 0.1em;
+  text-transform: uppercase; cursor: pointer; transition: background 0.18s;
+}
+.calc-btn:hover { background: var(--navy2); }
+
+/* Disclaimer */
+.disclaimer {
+  font-size: 10px; color: var(--muted); line-height: 1.6;
+  padding: 14px 20px; border-top: 1px solid var(--border);
+  background: var(--bg2); flex-shrink: 0;
+}
+
+/* ── Main ── */
+.main { overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 20px; }
+.main::-webkit-scrollbar { width: 4px; }
+.main::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+/* Scorecard */
+.scorecard { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.score-card {
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--r);
+  padding: 14px 16px; position: relative; overflow: hidden;
+}
+.score-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+}
+.score-card.home::before  { background: var(--home); }
+.score-card.invest::before { background: var(--invest); }
+.score-card.neutral::before { background: var(--gold-mid); }
+.score-card.risk::before  { background: var(--red); }
+.score-lbl { font-family: var(--mono); font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.score-val { font-family: var(--serif); font-size: 1.65rem; font-weight: 500; color: var(--navy); line-height: 1; }
+.score-val.home { color: var(--home); }
+.score-val.invest { color: var(--invest); }
+.score-val.gold  { color: var(--gold); }
+.score-val.red   { color: var(--red); }
+.score-sub { font-size: 11px; color: var(--muted); margin-top: 4px; font-weight: 300; }
+.winner-badge {
+  position: absolute; top: 10px; right: 10px;
+  font-family: var(--mono); font-size: 9px; font-weight: 500; letter-spacing: 0.06em;
+  padding: 2px 7px; border-radius: 10px;
+}
+.winner-badge.home   { background: var(--accent-lt); color: var(--accent); }
+.winner-badge.invest { background: var(--green-lt); color: var(--green); }
+
+/* Chart cards */
+.chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.chart-card {
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--r);
+  overflow: visible;
+}
+.chart-card.full { grid-column: 1 / -1; }
+.card-head {
+  padding: 12px 18px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--bg2);
+}
+.card-title { font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--navy); }
+.card-sub   { font-size: 11px; color: var(--muted); font-weight: 300; margin-top: 1px; }
+.card-body  { padding: 16px 18px; overflow: visible; }
+.chart-wrap { position: relative; width: 100%; display: block; }
+.chart-wrap canvas { display: block; }
+
+/* Legend */
+.legend { display: flex; gap: 14px; flex-wrap: wrap; }
+.leg { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+.leg-swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+/* VaR interpretation box */
+.var-box {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r);
+  padding: 14px 16px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;
+}
+.var-stat { }
+.var-lbl { font-family: var(--mono); font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.var-val { font-family: var(--serif); font-size: 1.35rem; font-weight: 500; color: var(--navy); }
+.var-val.neg { color: var(--red); }
+.var-desc { font-size: 11px; color: var(--muted); margin-top: 3px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- Header -->
+<header>
+  <div class="h-logo">
+    <div class="h-brand">Tangent Financial</div>
+    <div class="h-divider"></div>
+    <div class="h-title">Buy vs. Invest Analyzer</div>
+  </div>
+  <div class="h-right">
+    <div class="h-badge"><div class="h-dot"></div>Monte Carlo · 1,000 simulations</div>
+  </div>
+</header>
+
+<div class="body">
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <div class="tab-nav">
+    <button class="tab-btn home-tab active" data-tab="home">Home</button>
+    <button class="tab-btn invest-tab" data-tab="invest">Portfolio</button>
+    <button class="tab-btn" data-tab="assumptions">Assumptions</button>
+  </div>
+
+  <!-- HOME TAB -->
+  <div class="tab-panel active" id="tab-home">
+
+    <div class="field-group">
+      <div class="field-group-title">Purchase</div>
+      <div class="field">
+        <div class="field-label"><span>Home price</span><strong id="lbl-price">$650,000</strong></div>
+        <input type="range" id="rng-price" min="100000" max="3000000" step="10000" value="650000">
+        <div class="range-ends"><span>$100k</span><span>$3M</span></div>
+      </div>
+      <div class="field">
+        <div class="field-label"><span>Down payment</span><strong id="lbl-down">20% · $130,000</strong></div>
+        <input type="range" id="rng-down" min="3" max="50" step="1" value="20">
+        <div class="range-ends"><span>3%</span><span>50%</span></div>
+      </div>
+      <div class="field">
+        <div class="field-label"><span>Mortgage rate</span><strong id="lbl-rate">6.75%</strong></div>
+        <input type="range" id="rng-rate" min="2" max="12" step="0.125" value="6.75">
+        <div class="range-ends"><span>2%</span><span>12%</span></div>
+      </div>
+      <div class="field">
+        <div class="field-label"><span>Loan term</span><strong id="lbl-term">30 years</strong></div>
+        <input type="range" id="rng-term" min="10" max="30" step="5" value="30">
+        <div class="range-ends"><span>10 yr</span><span>30 yr</span></div>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <div class="field-group-title">Ongoing Costs</div>
+      <div class="field">
+        <div class="field-label"><span>Property tax rate</span><strong id="lbl-tax">1.20%/yr</strong></div>
+        <input type="range" id="rng-tax" min="0.3" max="3.5" step="0.05" value="1.2">
+        <div class="range-ends"><span>0.3%</span><span>3.5%</span></div>
+      </div>
+      <div class="field">
+        <div class="field-label"><span>Insurance + maintenance</span><strong id="lbl-maint">1.00%/yr</strong></div>
+        <input type="range" id="rng-maint" min="0.3" max="3" step="0.1" value="1.0">
+        <div class="range-ends"><span>0.3%</span><span>3%</span></div>
+      </div>
+      <div class="field">
+        <div class="field-label"><span>Monthly rent saved</span><strong id="lbl-rent">$2,800/mo</strong></div>
+        <input type="range" id="rng-rent" min="500" max="10000" step="100" value="2800">
+        <div class="range-ends"><span>$500</span><span>$10k</span></div>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <div class="field-group-title">Growth</div>
+      <div class="field">
+        <div class="field-label"><span>Annual home appreciation</span><strong id="lbl-appre">3.50%</strong></div>
+        <input type="range" id="rng-appre" min="0" max="10" step="0.25" value="3.5">
+        <div class="range-ends"><span>0%</span><span>10%</span></div>
+      </div>
+    </div>
+
+  </div><!-- /home tab -->
+
+  <!-- PORTFOLIO TAB -->
+  <div class="tab-panel" id="tab-invest">
+
+    <div class="field-group">
+      <div class="field-group-title">Capital</div>
+      <div class="field">
+        <div class="field-label"><span>Starting capital</span><strong id="lbl-capital">$130,000</strong></div>
+        <input type="range" id="rng-capital" min="10000" max="1000000" step="5000" value="130000">
+        <div class="range-ends"><span>$10k</span><span>$1M</span></div>
+      </div>
+      <div class="field">
+        <div class="field-label"><span>Monthly contribution</span><strong id="lbl-contrib">$1,500/mo</strong></div>
+        <input type="range" id="rng-contrib" min="0" max="10000" step="100" value="1500">
+        <div class="range-ends"><span>$0</span><span>$10k</span></div>
+      </div>
+      <div class="field">
+        <div class="field-label"><span>Time horizon</span><strong id="lbl-horizon">20 years</strong></div>
+        <input type="range" id="rng-horizon" min="5" max="40" step="1" value="20">
+        <div class="range-ends"><span>5 yr</span><span>40 yr</span></div>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <div class="field-group-title">Allocation</div>
+      <div class="field">
+        <div class="field-label"><span>Cash</span><strong id="lbl-alloc-cash">10%</strong></div>
+        <input type="range" id="rng-alloc-cash" min="0" max="100" step="5" value="10">
+      </div>
+      <div class="field">
+        <div class="field-label"><span>Fixed income</span><strong id="lbl-alloc-fi">30%</strong></div>
+        <input type="range" id="rng-alloc-fi" min="0" max="100" step="5" value="30">
+      </div>
+      <div class="field">
+        <div class="field-label"><span>Equities</span><strong id="lbl-alloc-eq">60%</strong></div>
+        <input type="range" id="rng-alloc-eq" min="0" max="100" step="5" value="60">
+      </div>
+      <div class="alloc-widget">
+        <div class="alloc-cash" id="alloc-bar-cash" style="width:10%"></div>
+        <div class="alloc-fi"   id="alloc-bar-fi"   style="width:30%"></div>
+        <div class="alloc-eq"   id="alloc-bar-eq"   style="width:60%"></div>
+      </div>
+      <div class="alloc-labels">
+        <div class="alloc-label"><div class="alloc-dot" style="background:#6b7280"></div>Cash</div>
+        <div class="alloc-label"><div class="alloc-dot" style="background:var(--accent)"></div>Fixed income</div>
+        <div class="alloc-label"><div class="alloc-dot" style="background:var(--invest)"></div>Equities</div>
+      </div>
+      <div style="font-size:10px;color:var(--muted);margin-top:6px;" id="alloc-warning"></div>
+    </div>
+
+  </div><!-- /invest tab -->
+
+  <!-- ASSUMPTIONS TAB -->
+  <div class="tab-panel" id="tab-assumptions">
+
+    <div class="field-group">
+      <div class="field-group-title">Expected Annual Returns</div>
+      <div class="field">
+        <div class="field-label"><span>Cash / money market</span><strong id="lbl-ret-cash">2.00%</strong></div>
+        <input type="range" id="rng-ret-cash" min="0" max="6" step="0.25" value="2.0">
+        <div class="range-ends"><span>0%</span><span>6%</span></div>
+      </div>
+      <div class="field">
+        <div class="field-label"><span>Fixed income (bonds)</span><strong id="lbl-ret-fi">4.50%</strong></div>
+        <input type="range" id="rng-ret-fi" min="1" max="10" step="0.25" value="4.5">
+        <div class="range-ends"><span>1%</span><span>10%</span></div>
+      </div>
+      <div class="field">
+        <div class="field-label"><span>Equities</span><strong id="lbl-ret-eq">8.00%</strong></div>
+        <input type="range" id="rng-ret-eq" min="2" max="15" step="0.25" value="8.0">
+        <div class="range-ends"><span>2%</span><span>15%</span></div>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <div class="field-group-title">Annual Volatility (Std Dev)</div>
+      <div class="field">
+        <div class="field-label"><span>Cash volatility</span><strong id="lbl-vol-cash">0.50%</strong></div>
+        <input type="range" id="rng-vol-cash" min="0" max="3" step="0.1" value="0.5">
+        <div class="range-ends"><span>0%</span><span>3%</span></div>
+      </div>
+      <div class="field">
+        <div class="field-label"><span>Fixed income volatility</span><strong id="lbl-vol-fi">6.00%</strong></div>
+        <input type="range" id="rng-vol-fi" min="1" max="20" step="0.5" value="6.0">
+        <div class="range-ends"><span>1%</span><span>20%</span></div>
+      </div>
+      <div class="field">
+        <div class="field-label"><span>Equity volatility</span><strong id="lbl-vol-eq">16.00%</strong></div>
+        <input type="range" id="rng-vol-eq" min="5" max="40" step="0.5" value="16.0">
+        <div class="range-ends"><span>5%</span><span>40%</span></div>
+      </div>
+    </div>
+
+    <div class="field-group">
+      <div class="field-group-title">Analysis</div>
+      <div class="field">
+        <div class="field-label"><span>VaR confidence level</span><strong id="lbl-var-conf">95%</strong></div>
+        <input type="range" id="rng-var-conf" min="90" max="99" step="1" value="95">
+        <div class="range-ends"><span>90%</span><span>99%</span></div>
+      </div>
+      <div class="field">
+        <div class="field-label"><span>Inflation rate</span><strong id="lbl-inflation">2.50%</strong></div>
+        <input type="range" id="rng-inflation" min="0" max="8" step="0.25" value="2.5">
+        <div class="range-ends"><span>0%</span><span>8%</span></div>
+      </div>
+    </div>
+
+  </div><!-- /assumptions tab -->
+
+  <button class="calc-btn" id="btn-calc">Run Analysis</button>
+  <div class="disclaimer">
+    For illustrative purposes only. Results are based on Monte Carlo simulation and historical averages.
+    Not investment advice. Consult a qualified financial advisor before making decisions.
+    Past performance does not guarantee future results.
+  </div>
+</div><!-- /sidebar -->
+
+<!-- Main -->
+<div class="main" id="main-area">
+
+  <!-- Scorecard -->
+  <div class="scorecard" id="scorecard">
+    <div class="score-card home">
+      <div class="score-lbl">Home net equity</div>
+      <div class="score-val home" id="sc-home-equity">—</div>
+      <div class="score-sub" id="sc-home-sub">After mortgage paydown &amp; appreciation</div>
+    </div>
+    <div class="score-card invest">
+      <div class="score-lbl">Portfolio median value</div>
+      <div class="score-val invest" id="sc-inv-median">—</div>
+      <div class="score-sub" id="sc-inv-sub">50th percentile outcome</div>
+    </div>
+    <div class="score-card neutral">
+      <div class="score-lbl">Blended portfolio return</div>
+      <div class="score-val gold" id="sc-blend-ret">—</div>
+      <div class="score-sub" id="sc-blend-sub">Weighted avg annual return</div>
+    </div>
+    <div class="score-card risk">
+      <div class="score-lbl">95% VaR (worst year)</div>
+      <div class="score-val red" id="sc-var">—</div>
+      <div class="score-sub">Max loss in worst 5% of years</div>
+    </div>
+  </div>
+
+  <!-- Wealth accumulation chart -->
+  <div class="chart-card full">
+    <div class="card-head">
+      <div>
+        <div class="card-title">Wealth Accumulation Over Time</div>
+        <div class="card-sub">Home equity vs. investment portfolio — median path with confidence bands</div>
+      </div>
+      <div class="legend">
+        <div class="leg"><div class="leg-swatch" style="background:var(--home)"></div>Home equity</div>
+        <div class="leg"><div class="leg-swatch" style="background:var(--invest)"></div>Portfolio median</div>
+        <div class="leg"><div class="leg-swatch" style="background:rgba(45,122,95,0.2);border:1px solid rgba(45,122,95,0.4)"></div>10th–90th pct</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div style="position:relative;width:100%;height:260px;min-height:260px;">
+        <canvas id="chart-wealth" style="position:absolute;top:0;left:0;width:100%!important;height:100%!important;"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Return distribution + Drawdown -->
+  <div class="chart-row">
+    <div class="chart-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Annual Return Distribution</div>
+          <div class="card-sub">Portfolio returns by year — median &amp; confidence fan</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div style="position:relative;width:100%;height:200px;min-height:200px;"><canvas id="chart-returns" style="position:absolute;top:0;left:0;width:100%!important;height:100%!important;"></canvas></div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Max Drawdown by Year</div>
+          <div class="card-sub">Worst intra-year decline across simulations</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div style="position:relative;width:100%;height:200px;min-height:200px;"><canvas id="chart-drawdown" style="position:absolute;top:0;left:0;width:100%!important;height:100%!important;"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VaR stats + allocation breakdown -->
+  <div class="chart-row">
+    <div class="chart-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Risk Metrics</div>
+          <div class="card-sub">Value at Risk &amp; expected shortfall</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="var-box" id="var-box">
+          <div class="var-stat">
+            <div class="var-lbl">VaR (annual)</div>
+            <div class="var-val neg" id="vb-var">—</div>
+            <div class="var-desc" id="vb-var-desc">—</div>
+          </div>
+          <div class="var-stat">
+            <div class="var-lbl">CVaR / Exp. Shortfall</div>
+            <div class="var-val neg" id="vb-cvar">—</div>
+            <div class="var-desc">Average loss beyond VaR</div>
+          </div>
+          <div class="var-stat">
+            <div class="var-lbl">Sharpe (approx.)</div>
+            <div class="var-val" id="vb-sharpe">—</div>
+            <div class="var-desc">Return / risk ratio</div>
+          </div>
+        </div>
+        <div style="position:relative;width:100%;height:140px;min-height:140px;margin-top:14px;"><canvas id="chart-var-dist" style="position:absolute;top:0;left:0;width:100%!important;height:100%!important;"></canvas></div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Home vs. Portfolio Cost Breakdown</div>
+          <div class="card-sub">Cumulative over holding period</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div style="position:relative;width:100%;height:200px;min-height:200px;"><canvas id="chart-cost" style="position:absolute;top:0;left:0;width:100%!important;height:100%!important;"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+</div><!-- /body -->
+</div><!-- /app -->
+
+<script>
+// ── Utilities ─────────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const fmt  = (n, dec=0) => '$' + Math.round(n).toLocaleString();
+const fmtK = n => { n = Math.round(n); if(n>=1e6) return '$'+(n/1e6).toFixed(2)+'M'; if(n>=1e3) return '$'+(n/1000).toFixed(0)+'k'; return '$'+n; };
+const fmtP = (n, dec=2) => (n>=0?'+':'')+n.toFixed(dec)+'%';
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+
+// Normal distribution helpers
+function randNorm() {
+  let u=0,v=0;
+  while(u===0) u=Math.random();
+  while(v===0) v=Math.random();
+  return Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*v);
+}
+function percentile(arr, p) {
+  const s=[...arr].sort((a,b)=>a-b);
+  const i=(p/100)*(s.length-1);
+  const lo=Math.floor(i), hi=Math.ceil(i);
+  return s[lo]+(s[hi]-s[lo])*(i-lo);
+}
+
+// ── Slider wiring ─────────────────────────────────────────────────────────────
+function wireSlider(id, labelId, fmt) {
+  const el=$(id), lbl=$(labelId);
+  el.addEventListener('input', () => { lbl.textContent=fmt(+el.value); scheduleCalc(); });
+}
+
+const NUM_SIM = 1000;
+let charts = {};
+let calcTimer = null;
+function scheduleCalc() { clearTimeout(calcTimer); calcTimer = setTimeout(runAll, 300); }
+
+// ── Read inputs ───────────────────────────────────────────────────────────────
+function readInputs() {
+  const g = id => +$(id).value;
+  const price    = g('rng-price');
+  const downPct  = g('rng-down') / 100;
+  const down     = price * downPct;
+  const loanAmt  = price - down;
+  const mortRate = g('rng-rate') / 100;
+  const term     = g('rng-term');
+  const taxRate  = g('rng-tax') / 100;
+  const maintRate= g('rng-maint') / 100;
+  const rentMo   = g('rng-rent');
+  const appre    = g('rng-appre') / 100;
+
+  let cashW = g('rng-alloc-cash')/100;
+  let fiW   = g('rng-alloc-fi')/100;
+  let eqW   = g('rng-alloc-eq')/100;
+  const total = cashW+fiW+eqW;
+  if(total>0){ cashW/=total; fiW/=total; eqW/=total; }
+
+  const capital  = g('rng-capital');
+  const contribMo= g('rng-contrib');
+  const horizon  = g('rng-horizon');
+
+  const retCash = g('rng-ret-cash')/100;
+  const retFI   = g('rng-ret-fi')/100;
+  const retEQ   = g('rng-ret-eq')/100;
+  const volCash = g('rng-vol-cash')/100;
+  const volFI   = g('rng-vol-fi')/100;
+  const volEQ   = g('rng-vol-eq')/100;
+  const varConf = g('rng-var-conf');
+  const inflation= g('rng-inflation')/100;
+
+  return { price,down,downPct,loanAmt,mortRate,term,taxRate,maintRate,rentMo,appre,
+           cashW,fiW,eqW, capital,contribMo,horizon,
+           retCash,retFI,retEQ,volCash,volFI,volEQ,varConf,inflation };
+}
+
+// ── HOME MODEL ────────────────────────────────────────────────────────────────
+function calcHome(p) {
+  const { price,down,loanAmt,mortRate,term,taxRate,maintRate,rentMo,appre,horizon } = p;
+  const n  = term * 12;
+  const r  = mortRate / 12;
+  const mo = r===0 ? loanAmt/n : loanAmt * r * Math.pow(1+r,n) / (Math.pow(1+r,n)-1);
+
+  const years = Math.min(horizon, term);
+  const homeValues   = [price];
+  const equities     = [down];
+  const cumCosts     = [down];  // total cash out including down
+  const cumRentSaved = [0];
+
+  let balance = loanAmt;
+
+  for(let yr=1; yr<=horizon; yr++) {
+    const homeVal = price * Math.pow(1+appre, yr);
+    // Amortize monthly for this year
+    for(let m=0; m<12; m++) {
+      const interest = balance * r;
+      const principal = mo - interest;
+      balance = Math.max(0, balance - principal);
+    }
+    const equity = homeVal - balance;
+    const annualMort = mo * 12;
+    const annualTax  = homeVal * taxRate;
+    const annualMaint= homeVal * maintRate;
+    const annualCost = annualMort + annualTax + annualMaint;
+    const annualRent = rentMo * 12;
+    const netAnnualCost = annualCost - annualRent; // cost after rent savings
+
+    homeValues.push(homeVal);
+    equities.push(equity);
+    cumCosts.push(cumCosts[yr-1] + annualCost);
+    cumRentSaved.push(cumRentSaved[yr-1] + annualRent);
+  }
+
+  const finalEquity = equities[horizon];
+  const totalCashOut = cumCosts[horizon];
+  const totalRentSaved = cumRentSaved[horizon];
+  const totalCostsMo   = mo;
+  const annualOngoing  = price * (taxRate + maintRate);
+
+  return { homeValues, equities, finalEquity, totalCashOut, totalRentSaved, annualMortgagePayment: mo, annualOngoing };
+}
+
+// ── MONTE CARLO PORTFOLIO ─────────────────────────────────────────────────────
+function runMonteCarlo(p) {
+  const { capital, contribMo, horizon, cashW, fiW, eqW,
+          retCash, retFI, retEQ, volCash, volFI, volEQ, varConf } = p;
+
+  // Blended expected return & vol
+  const blendRet = cashW*retCash + fiW*retFI + eqW*retEQ;
+  const blendVol = Math.sqrt(
+    Math.pow(cashW*volCash,2) +
+    Math.pow(fiW*volFI,2) +
+    Math.pow(eqW*volEQ,2) +
+    2*cashW*fiW*volCash*volFI*0.1 +   // cash-FI correlation ~0.1
+    2*cashW*eqW*volCash*volEQ*0.05 +  // cash-EQ correlation ~0.05
+    2*fiW*eqW*volFI*volEQ*0.2          // FI-EQ correlation ~0.2
+  );
+
+  // log-normal params
+  const mu    = Math.log(1+blendRet) - 0.5*Math.pow(blendVol,2);
+  const sigma = blendVol;
+
+  // Run simulations — store year-end values
+  const allPaths = [];  // [sim][year] = portfolio value
+  const annualReturns = Array.from({length:horizon}, ()=>[]);
+  const annualDrawdowns = Array.from({length:horizon}, ()=>[]);
+
+  const contribYr = contribMo * 12;
+
+  for(let s=0; s<NUM_SIM; s++) {
+    const path = [capital];
+    for(let yr=1; yr<=horizon; yr++) {
+      const r  = Math.exp(mu + sigma * randNorm()) - 1;
+      const prev = path[yr-1];
+      // Contributions added throughout year (mid-year approximation)
+      const val = prev*(1+r) + contribYr*(1+r*0.5);
+      path.push(Math.max(0, val));
+      annualReturns[yr-1].push(r*100);
+      // Approximate drawdown: worst case in a year given return
+      const intraMDD = r < 0 ? r * 1.5 : r < 0.05 ? -0.05 : -0.03;
+      annualDrawdowns[yr-1].push(Math.min(0, intraMDD) * 100);
+    }
+    allPaths.push(path);
+  }
+
+  // Year-end percentiles
+  const p10=[capital], p25=[capital], p50=[capital], p75=[capital], p90=[capital];
+  for(let yr=1; yr<=horizon; yr++) {
+    const vals = allPaths.map(path=>path[yr]);
+    p10.push(percentile(vals,10));
+    p25.push(percentile(vals,25));
+    p50.push(percentile(vals,50));
+    p75.push(percentile(vals,75));
+    p90.push(percentile(vals,90));
+  }
+
+  // Annual return percentiles
+  const retP10=[],retP25=[],retP50=[],retP75=[],retP90=[];
+  for(let yr=0;yr<horizon;yr++){
+    retP10.push(percentile(annualReturns[yr],10));
+    retP25.push(percentile(annualReturns[yr],25));
+    retP50.push(percentile(annualReturns[yr],50));
+    retP75.push(percentile(annualReturns[yr],75));
+    retP90.push(percentile(annualReturns[yr],90));
+  }
+
+  // Drawdown percentiles
+  const ddMed=[], ddP5=[], ddP95=[];
+  for(let yr=0;yr<horizon;yr++){
+    ddMed.push(percentile(annualDrawdowns[yr],50));
+    ddP5.push(percentile(annualDrawdowns[yr],5));
+    ddP95.push(percentile(annualDrawdowns[yr],95));
+  }
+
+  // VaR & CVaR on final year annual returns
+  const allFinalReturns = [];
+  for(let s=0;s<NUM_SIM;s++){
+    const ret = (allPaths[s][horizon] - allPaths[s][horizon-1]) / allPaths[s][horizon-1] * 100;
+    allFinalReturns.push(ret);
+  }
+  const varLevel = 100 - varConf;
+  const varValue = percentile(allFinalReturns, varLevel);
+  const cvarArr  = allFinalReturns.filter(r=>r<=varValue);
+  const cvarValue= cvarArr.length ? cvarArr.reduce((a,b)=>a+b,0)/cvarArr.length : varValue;
+  const sharpe   = (blendRet - 0.04) / blendVol;  // 4% risk-free rate
+
+  return { p10,p25,p50,p75,p90, retP10,retP25,retP50,retP75,retP90,
+           ddMed,ddP5,ddP95, varValue,cvarValue,sharpe,blendRet,blendVol,
+           allFinalReturns };
+}
+
+// ── Charts ────────────────────────────────────────────────────────────────────
+const CHART_DEFAULTS = {
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { display: false } },
+};
+const TT = {
+  backgroundColor:'#1a2535', borderColor:'rgba(255,255,255,0.08)', borderWidth:1,
+  titleColor:'#c9a96a', bodyColor:'#f7f8fa', padding:10, cornerRadius:4,
+};
+
+function mkChart(id, cfg) {
+  if(charts[id]) { charts[id].destroy(); }
+  const canvas = $(id);
+  const parent = canvas.parentElement;
+  if(parent) {
+    const w = parent.offsetWidth  || parent.clientWidth  || 600;
+    const h = parent.offsetHeight || parent.clientHeight || 260;
+    if(h > 0) { canvas.width = w; canvas.height = h; }
+  }
+  charts[id] = new Chart(canvas, cfg);
+  return charts[id];
+}
+
+function renderCharts(p, home, mc) {
+  const horizon = p.horizon;
+  const years   = Array.from({length:horizon+1},(_,i)=>i===0?'Now':'Yr '+i);
+  const yrsBar  = Array.from({length:horizon},(_,i)=>'Yr '+(i+1));
+
+  // ── 1. Wealth accumulation ────────────────────────────────────────────────
+  // Dataset indices: 0=p10, 1=p90, 2=p25, 3=p75, 4=median, 5=homeEquity
+  mkChart('chart-wealth', {
+    type:'line',
+    data:{
+      labels: years,
+      datasets:[
+        // p10 fills UP to p90 (index 1)
+        { label:'10th pct',         data:mc.p10, borderColor:'rgba(0,0,0,0)', backgroundColor:'rgba(45,122,95,0.13)', fill:1, pointRadius:0, tension:.4, borderWidth:0 },
+        // p90 — top edge, no fill
+        { label:'90th pct',         data:mc.p90, borderColor:'rgba(0,0,0,0)', backgroundColor:'rgba(0,0,0,0)', fill:false, pointRadius:0, tension:.4, borderWidth:0 },
+        // p25 fills UP to p75 (index 3)
+        { label:'25th pct',         data:mc.p25, borderColor:'rgba(0,0,0,0)', backgroundColor:'rgba(45,122,95,0.18)', fill:3, pointRadius:0, tension:.4, borderWidth:0 },
+        // p75 — top edge, no fill
+        { label:'75th pct',         data:mc.p75, borderColor:'rgba(0,0,0,0)', backgroundColor:'rgba(0,0,0,0)', fill:false, pointRadius:0, tension:.4, borderWidth:0 },
+        // Median portfolio
+        { label:'Portfolio median', data:mc.p50, borderColor:'#2d7a5f', backgroundColor:'transparent', fill:false, tension:.4, pointRadius:0, borderWidth:2.5 },
+        // Home equity
+        { label:'Home equity',      data:home.equities, borderColor:'#2c5f8a', backgroundColor:'rgba(44,95,138,0.07)', fill:'origin', tension:.4, pointRadius:0, borderWidth:2.5 },
+      ]
+    },
+    options:{
+      ...CHART_DEFAULTS,
+      interaction:{ mode:'index', intersect:false },
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          ...TT,
+          callbacks:{
+            title: i => i[0].label,
+            label: ctx => {
+              if(ctx.datasetIndex===4) return ' Portfolio median: '+fmtK(ctx.parsed.y);
+              if(ctx.datasetIndex===5) return ' Home equity: '+fmtK(ctx.parsed.y);
+              if(ctx.datasetIndex===1) return ' 90th pct: '+fmtK(ctx.parsed.y);
+              if(ctx.datasetIndex===0) return ' 10th pct: '+fmtK(ctx.parsed.y);
+              if(ctx.datasetIndex===3) return ' 75th pct: '+fmtK(ctx.parsed.y);
+              if(ctx.datasetIndex===2) return ' 25th pct: '+fmtK(ctx.parsed.y);
+              return null;
+            }
+          }
+        }
+      },
+      scales:{
+        x:{ ticks:{color:'#8a97a8',font:{size:10}}, grid:{color:'rgba(0,0,0,0.04)'}, border:{display:false} },
+        y:{ ticks:{color:'#8a97a8',font:{size:10},callback:v=>fmtK(v)}, grid:{color:'rgba(0,0,0,0.04)'}, border:{display:false} }
+      }
+    }
+  });
+
+  // ── 2. Annual return distribution ─────────────────────────────────────────
+  mkChart('chart-returns', {
+    type:'bar',
+    data:{
+      labels: yrsBar,
+      datasets:[
+        { label:'10–90th pct', data: mc.retP90.map((v,i)=>[mc.retP10[i],v]), backgroundColor:'rgba(44,95,138,0.12)', borderWidth:0, borderRadius:2 },
+        { label:'25–75th pct', data: mc.retP75.map((v,i)=>[mc.retP25[i],v]), backgroundColor:'rgba(44,95,138,0.22)', borderWidth:0, borderRadius:2 },
+        { label:'Median',      data: mc.retP50, type:'line', borderColor:'#2c5f8a', backgroundColor:'transparent', pointRadius:3, pointBackgroundColor:'#2c5f8a', borderWidth:2, tension:.3 },
+      ]
+    },
+    options:{
+      ...CHART_DEFAULTS,
+      interaction:{ mode:'index', intersect:false },
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          ...TT,
+          mode:'index',
+          intersect:false,
+          filter: item => item.datasetIndex !== 1,
+          callbacks:{
+            title: items => 'Year ' + (items[0].dataIndex + 1),
+            label: ctx => {
+              const i = ctx.dataIndex;
+              if(ctx.datasetIndex === 0) {
+                const lo = mc.retP10[i], hi = mc.retP90[i];
+                return '  10th–90th range:  ' + lo.toFixed(1) + '% to ' + hi.toFixed(1) + '%';
+              }
+              if(ctx.datasetIndex === 2) {
+                return '  Median return:  ' + mc.retP50[i].toFixed(1) + '%';
+              }
+              return null;
+            },
+            afterBody: items => {
+              const i = items[0].dataIndex;
+              return [
+                '  25th–75th range:  ' + mc.retP25[i].toFixed(1) + '% to ' + mc.retP75[i].toFixed(1) + '%',
+              ];
+            }
+          }
+        }
+      },
+      scales:{
+        x:{ ticks:{color:'#8a97a8',font:{size:9}}, grid:{display:false}, border:{display:false} },
+        y:{ ticks:{color:'#8a97a8',font:{size:9},callback:v=>v.toFixed(0)+'%'}, grid:{color:'rgba(0,0,0,0.04)'}, border:{display:false} }
+      }
+    }
+  });
+
+  // ── 3. Max drawdown ───────────────────────────────────────────────────────
+  mkChart('chart-drawdown', {
+    type:'bar',
+    data:{
+      labels: yrsBar,
+      datasets:[
+        { label:'Median drawdown', data:mc.ddMed, backgroundColor: mc.ddMed.map(v=>v<-10?'rgba(192,83,58,0.7)':v<-5?'rgba(192,83,58,0.45)':'rgba(192,83,58,0.25)'), borderWidth:0, borderRadius:2 },
+        { label:'5th pct (worst)', data:mc.ddP5,  type:'line', borderColor:'rgba(192,83,58,0.7)', backgroundColor:'transparent', pointRadius:2, borderWidth:1.5, borderDash:[4,3] },
+      ]
+    },
+    options:{
+      ...CHART_DEFAULTS,
+      interaction:{ mode:'index', intersect:false },
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          ...TT,
+          callbacks:{
+            title: items => 'Year ' + (items[0].dataIndex + 1),
+            label: ctx => {
+              const i = ctx.dataIndex;
+              if(ctx.datasetIndex === 0) return '  Median drawdown:  ' + mc.ddMed[i].toFixed(1) + '%';
+              if(ctx.datasetIndex === 1) return '  Worst 5% scenario:  ' + mc.ddP5[i].toFixed(1) + '%';
+              return null;
+            },
+            filter: item => item.parsed.y !== null
+          }
+        }
+      },
+      scales:{
+        x:{ ticks:{color:'#8a97a8',font:{size:9}}, grid:{display:false}, border:{display:false} },
+        y:{ ticks:{color:'#8a97a8',font:{size:9},callback:v=>v.toFixed(0)+'%'}, grid:{color:'rgba(0,0,0,0.04)'}, border:{display:false},
+            max:5 }
+      }
+    }
+  });
+
+  // ── 4. VaR distribution ───────────────────────────────────────────────────
+  const returns = mc.allFinalReturns;
+  const bins = 30;
+  const minR = Math.min(...returns), maxR = Math.max(...returns);
+  const bw   = (maxR - minR) / bins;
+  const counts = new Array(bins).fill(0);
+  const binLabels = [];
+  for(let i=0;i<bins;i++) binLabels.push((minR+i*bw).toFixed(1)+'%');
+  returns.forEach(r=>{ const b=clamp(Math.floor((r-minR)/bw),0,bins-1); counts[b]++; });
+  const colors = binLabels.map((_,i)=>{
+    const midR = minR + (i+0.5)*bw;
+    return midR < mc.varValue ? 'rgba(192,83,58,0.6)' : 'rgba(44,95,138,0.5)';
+  });
+
+  mkChart('chart-var-dist', {
+    type:'bar',
+    data:{ labels:binLabels, datasets:[{ label:'Frequency', data:counts, backgroundColor:colors, borderWidth:0 }] },
+    options:{
+      ...CHART_DEFAULTS,
+      plugins:{ legend:{display:false}, tooltip:{...TT, callbacks:{label:ctx=>` Count: ${ctx.parsed.y}`}} },
+      scales:{
+        x:{ ticks:{color:'#8a97a8',font:{size:8},maxTicksLimit:6}, grid:{display:false}, border:{display:false} },
+        y:{ ticks:{color:'#8a97a8',font:{size:8}}, grid:{color:'rgba(0,0,0,0.04)'}, border:{display:false} }
+      }
+    }
+  });
+
+  // ── 5. Cost breakdown ────────────────────────────────────────────────────
+  const moPayment = home.annualMortgagePayment;
+  const annualMort  = moPayment * 12 * horizon;
+  const annualTaxes = p.price * p.taxRate * horizon;
+  const annualMaint2= p.price * p.maintRate * horizon;
+  const rentSaved   = p.rentMo * 12 * horizon;
+  const investTotalIn = p.capital + p.contribMo * 12 * horizon;
+
+  mkChart('chart-cost', {
+    type:'bar',
+    data:{
+      labels:['Home purchase','Invested portfolio'],
+      datasets:[
+        { label:'Down payment / Initial capital', data:[p.down, p.capital],          backgroundColor:['rgba(44,95,138,0.8)','rgba(45,122,95,0.8)'], borderWidth:0, borderRadius:2 },
+        { label:'Mortgage P&I',                   data:[annualMort, 0],               backgroundColor:['rgba(44,95,138,0.5)',0], borderWidth:0 },
+        { label:'Tax & maintenance',              data:[annualTaxes+annualMaint2, 0], backgroundColor:['rgba(44,95,138,0.3)',0], borderWidth:0 },
+        { label:'Monthly contributions',          data:[0, p.contribMo*12*horizon],  backgroundColor:[0,'rgba(45,122,95,0.5)'], borderWidth:0 },
+        { label:'Rent saved (offset)',            data:[-rentSaved, 0],              backgroundColor:['rgba(45,122,95,0.4)',0], borderWidth:0 },
+      ]
+    },
+    options:{
+      ...CHART_DEFAULTS,
+      indexAxis:'y',
+      plugins:{
+        legend:{display:true, position:'bottom', labels:{font:{size:10},color:'#8a97a8',boxWidth:10,padding:12}},
+        tooltip:{...TT, callbacks:{label:ctx=>` ${ctx.dataset.label}: ${fmtK(Math.abs(ctx.parsed.x))}`}}
+      },
+      scales:{
+        x:{ stacked:true, ticks:{color:'#8a97a8',font:{size:9},callback:v=>fmtK(v)}, grid:{color:'rgba(0,0,0,0.04)'}, border:{display:false} },
+        y:{ stacked:true, ticks:{color:'#8a97a8',font:{size:10}}, grid:{display:false}, border:{display:false} }
+      }
+    }
+  });
+}
+
+// ── Scorecard update ──────────────────────────────────────────────────────────
+function updateScorecard(p, home, mc) {
+  const finalEquity  = home.finalEquity;
+  const medianPortfolio = mc.p50[p.horizon];
+  const blendRetPct  = mc.blendRet * 100;
+  const varPct       = mc.varValue;
+
+  $('sc-home-equity').textContent = fmtK(finalEquity);
+  $('sc-home-sub').textContent    = `After ${p.horizon}yr · ${fmtK(p.price*Math.pow(1+p.appre,p.horizon))} home value`;
+  $('sc-inv-median').textContent  = fmtK(medianPortfolio);
+  $('sc-inv-sub').textContent     = `${p.horizon}yr median · 10th pct: ${fmtK(mc.p10[p.horizon])}`;
+  $('sc-blend-ret').textContent   = blendRetPct.toFixed(2)+'%/yr';
+  $('sc-blend-sub').textContent   = `σ = ${(mc.blendVol*100).toFixed(1)}% · Vol-adjusted`;
+  $('sc-var').textContent         = varPct.toFixed(1)+'%';
+
+  // Risk metrics
+  const conf = p.varConf;
+  $('vb-var').textContent = mc.varValue.toFixed(2)+'%';
+  $('vb-var-desc').textContent = `${conf}% chance loss < this`;
+  $('vb-cvar').textContent = mc.cvarValue.toFixed(2)+'%';
+  $('vb-sharpe').textContent = mc.sharpe.toFixed(2);
+}
+
+// ── Update allocation label ───────────────────────────────────────────────────
+function updateAllocLabel() {
+  let c = +$('rng-alloc-cash').value;
+  let f = +$('rng-alloc-fi').value;
+  let e = +$('rng-alloc-eq').value;
+  const total = c+f+e;
+  if(total===0){ $('alloc-warning').textContent='⚠ Allocation must sum to more than 0'; return; }
+  $('alloc-warning').textContent = total!==100 ? `Note: values are normalized to sum to 100% (currently ${total}%)` : '';
+  const nc=c/total*100, nf=f/total*100, ne=e/total*100;
+  $('lbl-alloc-cash').textContent = nc.toFixed(0)+'%';
+  $('lbl-alloc-fi').textContent   = nf.toFixed(0)+'%';
+  $('lbl-alloc-eq').textContent   = ne.toFixed(0)+'%';
+  $('alloc-bar-cash').style.width = nc+'%';
+  $('alloc-bar-fi').style.width   = nf+'%';
+  $('alloc-bar-eq').style.width   = ne+'%';
+}
+
+// ── Main run ──────────────────────────────────────────────────────────────────
+function runAll() {
+  const p    = readInputs();
+  const home = calcHome(p);
+  const mc   = runMonteCarlo(p);
+  renderCharts(p, home, mc);
+  updateScorecard(p, home, mc);
+}
+
+// ── Wire all sliders ──────────────────────────────────────────────────────────
+function wireAll() {
+  // Home
+  wireSlider('rng-price', 'lbl-price', v => '$'+Math.round(v).toLocaleString());
+  $('rng-price').addEventListener('input', () => {
+    const price = +$('rng-price').value;
+    const down  = price * (+$('rng-down').value/100);
+    $('lbl-down').textContent = $('rng-down').value+'% · $'+Math.round(down).toLocaleString();
+    $('rng-capital').value = Math.min(+$('rng-capital').max, down);
+    $('lbl-capital').textContent = '$'+Math.round(down).toLocaleString();
+  });
+  $('rng-down').addEventListener('input', () => {
+    const price = +$('rng-price').value;
+    const pct   = +$('rng-down').value;
+    const down  = price * pct/100;
+    $('lbl-down').textContent = pct+'% · $'+Math.round(down).toLocaleString();
+    $('rng-capital').value = Math.min(+$('rng-capital').max, down);
+    $('lbl-capital').textContent = '$'+Math.round(down).toLocaleString();
+    scheduleCalc();
+  });
+  wireSlider('rng-rate',  'lbl-rate',  v => v.toFixed(3)+'%');
+  wireSlider('rng-term',  'lbl-term',  v => v+' years');
+  wireSlider('rng-tax',   'lbl-tax',   v => v.toFixed(2)+'%/yr');
+  wireSlider('rng-maint', 'lbl-maint', v => v.toFixed(2)+'%/yr');
+  wireSlider('rng-rent',  'lbl-rent',  v => '$'+Math.round(v).toLocaleString()+'/mo');
+  wireSlider('rng-appre', 'lbl-appre', v => v.toFixed(2)+'%');
+  // Portfolio
+  wireSlider('rng-capital', 'lbl-capital', v => '$'+Math.round(v).toLocaleString());
+  wireSlider('rng-contrib', 'lbl-contrib', v => '$'+Math.round(v).toLocaleString()+'/mo');
+  wireSlider('rng-horizon', 'lbl-horizon', v => v+' years');
+  ['cash','fi','eq'].forEach(k=>{
+    $('rng-alloc-'+k).addEventListener('input',()=>{ updateAllocLabel(); scheduleCalc(); });
+  });
+  // Assumptions
+  wireSlider('rng-ret-cash',  'lbl-ret-cash',  v => v.toFixed(2)+'%');
+  wireSlider('rng-ret-fi',    'lbl-ret-fi',    v => v.toFixed(2)+'%');
+  wireSlider('rng-ret-eq',    'lbl-ret-eq',    v => v.toFixed(2)+'%');
+  wireSlider('rng-vol-cash',  'lbl-vol-cash',  v => v.toFixed(2)+'%');
+  wireSlider('rng-vol-fi',    'lbl-vol-fi',    v => v.toFixed(2)+'%');
+  wireSlider('rng-vol-eq',    'lbl-vol-eq',    v => v.toFixed(2)+'%');
+  wireSlider('rng-var-conf',  'lbl-var-conf',  v => v+'%');
+  wireSlider('rng-inflation', 'lbl-inflation', v => v.toFixed(2)+'%');
+  // Tabs
+  document.querySelectorAll('.tab-btn').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+      btn.classList.add('active');
+      $('tab-'+btn.dataset.tab).classList.add('active');
+    });
+  });
+  // Calc button
+  $('btn-calc').addEventListener('click', runAll);
+}
+
+wireAll();
+updateAllocLabel();
+runAll();
+</script>
+</body>
+</html>
